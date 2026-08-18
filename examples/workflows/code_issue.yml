@@ -1,0 +1,46 @@
+workflow:
+  id: code_issue
+  team: dev
+  inputs:
+    issue_id: string
+    repo_url: string
+    branch_prefix: string
+  steps:
+    - id: workdir
+      type: tool
+      handler: fs.create_temp_workdir
+    - id: clone
+      type: tool
+      depends_on: [workdir]
+      handler: git.clone
+    - id: branch
+      type: tool
+      depends_on: [clone]
+      handler: git.create_branch
+    - id: index
+      type: tool
+      depends_on: [branch]
+      handler: codegraph.index
+    - id: implement
+      type: agent
+      depends_on: [index]
+      role: developer
+      inputs: [issue, codebase, graphs]
+      outputs:
+        section: artifacts
+    - id: review
+      type: agent
+      depends_on: [implement]
+      role: reviewer
+      on_reject:
+        retry: implement
+        max: 2
+    - id: push
+      type: tool
+      depends_on: [review]
+      handler: git.push_commits
+    - id: cleanup
+      type: tool
+      depends_on: [push]
+      handler: fs.remove_workdir
+      always: true

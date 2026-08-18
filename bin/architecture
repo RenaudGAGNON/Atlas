@@ -1,0 +1,5 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Boundary check entrypoint — delegates to rake architecture:check.
+exec("bundle", "exec", "rake", "architecture:check", *ARGV)

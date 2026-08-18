@@ -1,0 +1,15 @@
+team:
+  id: dev
+  description: "Software delivery"
+  default_workflow: code_issue
+  roles:
+    - architect
+    - developer
+    - reviewer
+  role_profiles: config/roles/*.yml
+  success_metrics:
+    - tests_pass
+    - pr_merged
+  workflows:
+    - code_issue
+    - bmad_design_review

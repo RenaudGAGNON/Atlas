@@ -1,0 +1,6 @@
+name: caveman
+version: 0.1.0
+entrypoint: atlas/plugin/caveman.rb
+hooks:
+  - pre_llm_call
+  - format_tool_result_for_context

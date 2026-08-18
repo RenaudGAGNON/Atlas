@@ -1,0 +1,4 @@
+module Atlas::Ports::EventBus
+  def publish: (untyped event) -> void
+  def subscribe: (singleton(untyped) event_class) { (untyped event) -> void } -> void
+end

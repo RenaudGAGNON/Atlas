@@ -1,0 +1,5 @@
+module Atlas::Ports::CheckpointStore
+  def save: (mission_id: Atlas::Types::MissionId, payload: Hash[Symbol, untyped]) -> untyped
+  def load: (mission_id: Atlas::Types::MissionId, checkpoint_id: String) -> untyped
+  def latest: (mission_id: Atlas::Types::MissionId) -> untyped
+end

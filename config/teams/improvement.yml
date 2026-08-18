@@ -1,0 +1,10 @@
+team:
+  id: improvement
+  description: "Observability feedback and optimization loops"
+  default_workflow: observability_feedback_loop
+  workflows:
+    - observability_feedback_loop
+  success_metrics:
+    - failure_capture_rate
+    - cost_per_successful_turn
+    - ab_test_winner_confidence

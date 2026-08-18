@@ -1,0 +1,5 @@
+module Atlas::Ports::HumanApproval
+  def request: (action: String, context: Hash[Symbol, untyped]) -> untyped
+  def pending?: (request_id: String) -> bool
+  def resolve: (request_id: String, approved: bool, ?reason: String?) -> untyped
+end

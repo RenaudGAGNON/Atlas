@@ -1,0 +1,13 @@
+mission:
+  id: oauth-auth
+  objective: "Implement OAuth authentication"
+  project: agentai
+  constraints:
+    budget_tokens: 500_000
+    max_duration: 2h
+  success_criteria:
+    - tests_pass
+  roles:
+    - architect
+    - developer
+    - reviewer

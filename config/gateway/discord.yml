@@ -1,0 +1,7 @@
+gateway:
+  discord:
+    token_env: DISCORD_BOT_TOKEN
+    allowed_users: []
+    pairing_enabled: true
+    pairing_code: ATLAS-PAIR
+    worker_script: gems/atlas-gateway/bin/discord_worker.rb

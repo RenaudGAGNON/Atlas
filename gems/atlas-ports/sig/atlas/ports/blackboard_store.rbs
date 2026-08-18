@@ -1,0 +1,6 @@
+module Atlas::Ports::BlackboardStore
+  def read: (mission_id: Atlas::Types::MissionId, section: String, key: String) -> untyped
+  def write: (mission_id: Atlas::Types::MissionId, section: String, key: String, value: untyped, ?expected_version: Integer?) -> Integer
+  def list_keys: (mission_id: Atlas::Types::MissionId, ?section: String?) -> Array[String]
+  def snapshot: (mission_id: Atlas::Types::MissionId) -> Hash[String, untyped]
+end

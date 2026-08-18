@@ -1,0 +1,6 @@
+name: hermes-fc
+version: 0.1.0
+entrypoint: atlas/plugin/hermes_fc.rb
+hooks:
+  - format_tools_for_prompt
+  - parse_tool_calls

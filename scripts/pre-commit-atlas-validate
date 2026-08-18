@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Optional pre-commit hook — install: ln -sf ../../scripts/pre-commit-atlas-validate .git/hooks/pre-commit
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+if ! bundle exec atlas validate gems/atlas-tools/lib 2>/dev/null; then
+  echo "atlas validate failed — commit blocked"
+  exit 1
+fi
+
+exit 0

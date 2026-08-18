@@ -1,0 +1,13 @@
+/.bundle/
+/vendor/bundle/
+/.env
+/.rspec_status
+/coverage/
+/tmp/
+*.gem
+*.rbc
+/.yardoc/
+/doc/
+/rdoc/
+/spec/reports/
+/Gemfile.lock

@@ -1,0 +1,18 @@
+workflow:
+  id: bmad_design_review
+  team: dev
+  steps:
+    - id: architect_design
+      type: agent
+      role: architect
+    - id: implement
+      type: agent
+      depends_on: [architect_design]
+      role: developer
+    - id: review
+      type: agent
+      depends_on: [implement]
+      role: reviewer
+      on_reject:
+        retry: implement
+        max: 2

@@ -1,0 +1,34 @@
+workflow:
+  id: gmail_triage
+  team: personal
+  trigger: 'cron "0 */15 * * *"'
+  inputs:
+    mailbox_path: string
+  steps:
+    - id: connect
+      type: tool
+      handler: gmail.connect
+    - id: fetch
+      type: tool
+      depends_on: [connect]
+      handler: gmail.fetch_unread
+    - id: filter
+      type: tool
+      depends_on: [fetch]
+      handler: mail.heuristic_filter
+      outputs:
+        section: artifacts
+        key: filtered_batch
+    - id: triage
+      type: agent
+      depends_on: [filter]
+      role: inbox_classifier
+      inputs: [artifacts.filtered_batch]
+      outputs:
+        section: decisions
+        key: classifications
+    - id: user_actions
+      type: human
+      depends_on: [triage]
+      when: decisions.needs_user_action
+      prompt: "Choose action for each ambiguous mail"

@@ -1,0 +1,19 @@
+# frozen_string_literal: true
+
+router:
+  default_model: openai/gpt-4o-mini
+  rules:
+    - match: { task_role: architect }
+      model: anthropic/claude-sonnet-4
+    - match: { task_role: developer }
+      model: openai/gpt-4o
+    - match: { task_role: reviewer }
+      model: anthropic/claude-sonnet-4
+    - match: { task_type: summarize }
+      model: local/qwen-7b
+  fallback:
+    - openrouter/auto
+    - openai/gpt-4o-mini
+  budget:
+    max_cost_usd: 10.0
+    max_tokens: 500_000

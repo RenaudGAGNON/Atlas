@@ -1,0 +1,40 @@
+# frozen_string_literal: true
+
+require "atlas/types"
+require "atlas/response"
+require "atlas/tools"
+require "atlas/runtime"
+require "atlas/workflow"
+require "atlas/mission"
+require "atlas/team"
+require "atlas/supervisor"
+require "atlas/swarm"
+require "atlas/memory"
+require "atlas/context"
+require "atlas/router"
+
+require_relative "cli/version"
+require_relative "cli/profile"
+require_relative "cli/infrastructure/database"
+require_relative "cli/application/chat_repl"
+require_relative "cli/application/mission_commands"
+require_relative "cli/application/gateway_commands"
+require_relative "cli/application/gateway_subcommand"
+require_relative "cli/application/validate_commands"
+require_relative "cli/application/mcp_commands"
+require_relative "cli/application/export_commands"
+require_relative "cli/application/graph_commands"
+require_relative "cli/application/admin_commands"
+require_relative "cli/application/swarm_commands"
+require_relative "cli/application/mission_notify"
+require_relative "cli/adapters/thor_cli"
+
+module Atlas
+  module CLI
+    module_function
+
+    def start(argv = ARGV)
+      Adapters::ThorCLI.start(argv)
+    end
+  end
+end

@@ -1,0 +1,20 @@
+workflow:
+  id: observability_feedback_loop
+  team: improvement
+  steps:
+    - id: ingest
+      type: tool
+      handler: obs.ingest_logs_and_corrections
+    - id: classify
+      type: agent
+      depends_on: [ingest]
+      role: analyst
+    - id: aggregate
+      type: tool
+      depends_on: [classify]
+      handler: obs.aggregate_token_costs
+    - id: export
+      type: tool
+      depends_on: [aggregate]
+      handler: obs.export_trajectory_dataset
+      wait: 48h

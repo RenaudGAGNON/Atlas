@@ -1,0 +1,12 @@
+role: developer
+toolset:
+  - read_file
+  - write_file
+  - patch_file
+  - grep
+  - shell
+  - memory
+  - echo
+  - todo
+forbidden: []
+system_prompt_template: roles/developer.md

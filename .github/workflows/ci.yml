@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: atlas
+          POSTGRES_PASSWORD: atlas
+          POSTGRES_DB: atlas_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U atlas -d atlas_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      RUBY_YJIT_ENABLE: "1"
+      DATABASE_URL: postgres://atlas:atlas@localhost:5432/atlas_test
+      REDIS_URL: redis://localhost:6379/0
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version-file: .ruby-version
+          bundler-cache: true
+
+      - name: Verify YJIT
+        run: ruby -e "abort 'YJIT must be enabled' unless defined?(RubyVM::YJIT) && RubyVM::YJIT.enabled?"
+
+      - name: RSpec
+        run: bundle exec rspec
+
+      - name: Atlas doctor
+        run: bundle exec ruby exe/atlas doctor
+
+      - name: RuboCop
+        run: bundle exec rubocop
+
+      - name: Architecture boundary check
+        run: bundle exec rake architecture:check
+
+      - name: RBS validate (atlas-ports)
+        working-directory: gems/atlas-ports
+        run: bundle exec rbs validate

@@ -1,0 +1,5 @@
+module Atlas::Ports::ToolRegistry
+  def register: (String name, singleton(untyped) tool_class) -> void
+  def fetch: (String name) -> untyped
+  def list: () -> Array[String]
+end

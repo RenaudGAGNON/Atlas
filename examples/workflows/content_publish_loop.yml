@@ -1,0 +1,20 @@
+workflow:
+  id: content_publish_loop
+  team: marketing
+  steps:
+    - id: draft
+      type: agent
+      role: content_writer
+    - id: publish
+      type: tool
+      depends_on: [draft]
+      handler: marketing.publish
+    - id: collect
+      type: tool
+      depends_on: [publish]
+      handler: marketing.collect_metrics
+      wait: 48h
+    - id: compare
+      type: tool
+      depends_on: [collect]
+      handler: marketing.compare_predicted_vs_actual

@@ -1,0 +1,4 @@
+module Atlas::Ports::MemoryStore
+  def recall: (query: String, scope: Symbol, ?limit: Integer) -> untyped
+  def retain: (content: String, scope: Symbol, cognitive_type: Symbol, ?metadata: Hash[Symbol, untyped]) -> untyped
+end

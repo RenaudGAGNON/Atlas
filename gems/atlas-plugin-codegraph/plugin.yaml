@@ -1,0 +1,7 @@
+name: codegraph
+version: 0.1.0
+entrypoint: atlas/plugin/codegraph.rb
+hooks: []
+tools:
+  - codegraph.index
+  - codegraph.query

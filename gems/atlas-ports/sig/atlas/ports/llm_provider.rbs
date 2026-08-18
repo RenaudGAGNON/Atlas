@@ -1,0 +1,4 @@
+module Atlas::Ports::LlmProvider
+  def complete: (messages: Array[Hash[Symbol, untyped]], model: String, ?tools: Array[untyped], ?stream: bool) { (untyped) -> void } -> untyped
+  def cancel: (request_id: String?) -> void
+end

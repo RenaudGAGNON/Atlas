@@ -1,0 +1,151 @@
+inherit_mode:
+  merge:
+    - Exclude
+
+AllCops:
+  NewCops: enable
+  TargetRubyVersion: 4.0
+  SuggestExtensions: false
+  Exclude:
+    - "vendor/**/*"
+    - "tmp/**/*"
+    - "db/migrations/**/*"
+
+Style/Documentation:
+  Enabled: false
+
+Style/OneClassPerFile:
+  Exclude:
+    - "gems/atlas-*/lib/atlas/types.rb"
+    - "gems/atlas-*/lib/atlas/events.rb"
+    - "gems/atlas-*/lib/atlas/workflow.rb"
+    - "gems/atlas-*/lib/atlas/mission.rb"
+    - "gems/atlas-*/lib/atlas/team.rb"
+    - "gems/atlas-*/lib/atlas/supervisor.rb"
+    - "gems/atlas-*/lib/atlas/swarm.rb"
+    - "gems/atlas-*/lib/atlas/runtime.rb"
+    - "gems/atlas-*/lib/atlas/tools/dsl.rb"
+    - "gems/atlas-runtime/spec/application/run_turn_integration_spec.rb"
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+Layout/LineLength:
+  Max: 120
+
+Metrics/BlockLength:
+  Exclude:
+    - "spec/**/*"
+    - "gems/**/spec/**/*"
+    - "gems/atlas-workflow/lib/atlas/workflow/infrastructure/workflow_yaml_loader.rb"
+    - "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb"
+
+Metrics/ClassLength:
+  Exclude:
+    - "gems/atlas-workflow/lib/atlas/workflow/application/workflow_executor.rb"
+    - "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb"
+    - "gems/atlas-runtime/lib/atlas/runtime/infrastructure/openai_provider.rb"
+    - "gems/atlas-runtime/lib/atlas/runtime/infrastructure/mock_provider.rb"
+    - "gems/atlas-mission/lib/atlas/mission/infrastructure/workflow_run_repository.rb"
+    - "gems/atlas-mission/lib/atlas/mission/infrastructure/mission_repository.rb"
+    - "gems/atlas-supervisor/lib/atlas/supervisor/application/**/*"
+    - "gems/atlas-cli/lib/atlas/cli/application/mission_commands.rb"
+    - "gems/atlas-plugin-codegraph/lib/atlas/plugin/codegraph/indexer.rb"
+    - "gems/atlas-mcp/lib/atlas/mcp/**/*"
+    - "lib/tasks/architecture.rake"
+
+Metrics/ParameterLists:
+  Exclude:
+    - "gems/atlas-workflow/lib/atlas/workflow/domain/step_definition.rb"
+    - "gems/atlas-workflow/lib/atlas/workflow/application/workflow_executor.rb"
+    - "gems/atlas-supervisor/lib/atlas/supervisor/application/run_workflow.rb"
+    - "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb"
+    - "gems/atlas-mission/lib/atlas/mission/domain/**/*"
+    - "gems/atlas-team/lib/atlas/team/domain/**/*"
+
+Metrics/AbcSize:
+  Exclude:
+    - "gems/atlas-workflow/lib/atlas/workflow/**/*"
+    - "gems/atlas-runtime/lib/atlas/runtime/**/*"
+    - "gems/atlas-mission/lib/atlas/mission/**/*"
+    - "gems/atlas-tools/lib/atlas/tools/**/*"
+    - "gems/atlas-cli/lib/atlas/cli/**/*"
+    - "gems/atlas-team/lib/atlas/team/**/*"
+    - "gems/atlas-supervisor/lib/atlas/supervisor/**/*"
+    - "gems/atlas-mcp/lib/atlas/mcp/**/*"
+    - "gems/atlas-plugin-codegraph/lib/atlas/plugin/codegraph/**/*"
+    - "gems/atlas-admin/lib/atlas/admin/**/*"
+    - "gems/atlas-memory/lib/atlas/memory/infrastructure/decision_graph_cypher.rb"
+
+Metrics/CyclomaticComplexity:
+  Exclude:
+    - "gems/atlas-workflow/lib/atlas/workflow/**/*"
+    - "gems/atlas-runtime/lib/atlas/runtime/**/*"
+    - "gems/atlas-mission/lib/atlas/mission/**/*"
+    - "gems/atlas-tools/lib/atlas/tools/**/*"
+    - "gems/atlas-cli/lib/atlas/cli/**/*"
+    - "gems/atlas-team/lib/atlas/team/**/*"
+    - "gems/atlas-supervisor/lib/atlas/supervisor/**/*"
+    - "gems/atlas-mcp/lib/atlas/mcp/**/*"
+    - "gems/atlas-plugin-codegraph/lib/atlas/plugin/codegraph/**/*"
+    - "gems/atlas-admin/lib/atlas/admin/**/*"
+    - "gems/atlas-memory/lib/atlas/memory/infrastructure/decision_graph_cypher.rb"
+    - "gems/atlas-memory/lib/atlas/memory/infrastructure/neo4j_decision_graph_adapter.rb"
+
+Metrics/PerceivedComplexity:
+  Exclude:
+    - "gems/atlas-workflow/lib/atlas/workflow/**/*"
+    - "gems/atlas-runtime/lib/atlas/runtime/**/*"
+    - "gems/atlas-mission/lib/atlas/mission/**/*"
+    - "gems/atlas-tools/lib/atlas/tools/**/*"
+    - "gems/atlas-cli/lib/atlas/cli/**/*"
+    - "gems/atlas-team/lib/atlas/team/**/*"
+    - "gems/atlas-supervisor/lib/atlas/supervisor/**/*"
+    - "gems/atlas-mcp/lib/atlas/mcp/**/*"
+    - "gems/atlas-plugin-codegraph/lib/atlas/plugin/codegraph/**/*"
+
+Naming/ConstantName:
+  Exclude:
+    - "gems/atlas-mission/lib/atlas/mission/domain/step_run.rb"
+
+Metrics/MethodLength:
+  Max: 20
+  Exclude:
+    - "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb"
+    - "gems/atlas-runtime/lib/atlas/runtime/infrastructure/openai_provider.rb"
+    - "gems/atlas-mission/lib/atlas/mission/**/*"
+    - "gems/atlas-tools/lib/atlas/tools/**/*"
+    - "gems/atlas-cli/lib/atlas/cli/**/*"
+    - "gems/atlas-team/lib/atlas/team/**/*"
+    - "gems/atlas-supervisor/lib/atlas/supervisor/**/*"
+    - "gems/atlas-mcp/lib/atlas/mcp/**/*"
+    - "gems/atlas-plugin-codegraph/lib/atlas/plugin/codegraph/**/*"
+    - "gems/atlas-admin/lib/atlas/admin/**/*"
+    - "gems/atlas-memory/lib/atlas/memory/infrastructure/decision_graph_cypher.rb"
+
+Metrics/ModuleLength:
+  Exclude:
+    - "gems/atlas-tools/lib/atlas/tools/workflow_handlers.rb"
+    - "gems/atlas-memory/lib/atlas/memory/infrastructure/decision_graph_cypher.rb"
+
+Naming/PredicateMethod:
+  Exclude:
+    - "gems/atlas-workflow/lib/atlas/workflow/infrastructure/condition_evaluator.rb"
+    - "gems/atlas-memory/lib/atlas/memory/infrastructure/null_decision_graph_adapter.rb"
+
+Lint/UnusedMethodArgument:
+  Exclude:
+    - "gems/atlas-runtime/lib/atlas/runtime/infrastructure/mock_provider.rb"
+    - "gems/atlas-runtime/lib/atlas/runtime/infrastructure/openai_provider.rb"
+    - "gems/atlas-tools/lib/atlas/tools/execution_context.rb"
+    - "gems/atlas-ports/lib/atlas/ports/domain/llm_provider.rb"
+    - "gems/atlas-memory/lib/atlas/memory/infrastructure/null_decision_graph_adapter.rb"
+
+Lint/DuplicateBranch:
+  Exclude:
+    - "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb"
+    - "gems/atlas-runtime/lib/atlas/runtime/domain/events/base.rb"
+
+Naming/FileName:
+  Exclude:
+    - "exe/**/*"
