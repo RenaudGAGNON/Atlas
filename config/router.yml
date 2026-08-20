@@ -11,6 +11,9 @@ router:
       model: anthropic/claude-sonnet-4
     - match: { task_type: summarize }
       model: local/qwen-7b
+  classifier:
+    enabled: false
+    model: openai/gpt-4o-mini
   fallback:
     - openrouter/auto
     - openai/gpt-4o-mini

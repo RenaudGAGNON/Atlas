@@ -129,4 +129,47 @@ RSpec.describe Atlas::Supervisor::RunWorkflow do
     expect(finished.completed?).to be(true)
     expect(finished.step_run("after")).to be_done
   end
+
+  it "early-stops remaining steps when eval progress score meets YAML threshold" do
+    allow(Atlas::Tools::WorkflowHandlers).to receive(:register_all) do |handler_registry|
+      handler_registry.register("test.prep") { { notes: "tests pass README documentation" } }
+      handler_registry.register("test.extra") { { ran: true } }
+      handler_registry.register("test.cleanup") { { cleaned: true } }
+      handler_registry
+    end
+
+    workflow_file = File.join(Dir.mktmpdir, "early.yml")
+    File.write(workflow_file, <<~YAML)
+      workflow:
+        id: early_stop_demo
+        team: dev
+        early_stop:
+          min_score: 0.7
+        steps:
+          - id: prep
+            type: tool
+            handler: test.prep
+            outputs:
+              section: artifacts
+              key: notes
+          - id: extra
+            type: tool
+            depends_on: [prep]
+            handler: test.extra
+          - id: cleanup
+            type: tool
+            depends_on: [extra]
+            handler: test.cleanup
+            always: true
+    YAML
+
+    supervisor = described_class.new(db, team_registry: team_registry)
+    result = supervisor.call(workflow_path: workflow_file, team_id: "dev")
+    expect(result).to be_success
+    run = result.value![:workflow_run]
+    expect(run.step_run("prep")).to be_done
+    expect(run.step_run("extra")).to be_skipped
+    expect(run.step_run("cleanup")).to be_done
+    expect(run.completed?).to be(true)
+  end
 end

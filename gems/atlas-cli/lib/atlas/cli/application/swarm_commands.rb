@@ -14,7 +14,7 @@ module Atlas
           true
         end
 
-        desc "status", "Show local Swarm lite agents and offers (no fleet discovery)"
+        desc "status", "Show local Swarm lite agents and offers (heartbeat TTL; same-host only)"
         option :profile, aliases: "-p", type: :string, desc: "Profile name"
         option :mission, type: :string, desc: "Filter offers by mission id"
         def status

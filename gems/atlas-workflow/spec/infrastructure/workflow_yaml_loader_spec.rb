@@ -48,6 +48,24 @@ RSpec.describe Atlas::Workflow::WorkflowYamlLoader do
       expect(workflow.step("export").wait).to eq("48h")
     end
 
+    it "loads early_stop.min_score" do
+      yaml = <<~YAML
+        workflow:
+          id: early
+          team: dev
+          early_stop:
+            min_score: 0.7
+          steps:
+            - id: only
+              type: tool
+              handler: test.only
+      YAML
+
+      result = loader.load_string(yaml)
+      expect(result).to be_success
+      expect(result.value!.early_stop_min_score).to eq(0.7)
+    end
+
     it "rejects cyclic workflows" do
       yaml = <<~YAML
         workflow:

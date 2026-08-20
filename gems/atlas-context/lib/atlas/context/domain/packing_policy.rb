@@ -7,9 +7,12 @@ module Atlas
 
       attr_reader :name
 
-      def initialize(name)
+      def initialize(name, summarizer: nil)
         @name = name.to_sym
         raise Atlas::Types::ValidationError, "invalid packing policy: #{name}" unless POLICIES.include?(@name)
+
+        @summarizer = summarizer
+        @heuristic = HeuristicSummarizer.new
       end
 
       def apply(content, budget, counter:)
@@ -33,14 +36,13 @@ module Atlas
       private
 
       def summarize(text, budget, counter)
-        max_chars = budget * counter.chars_per_token
-        return text if text.length <= max_chars
-
-        head = (max_chars * 0.7).to_i
-        tail = max_chars - head - 20
-        return text[0, max_chars] if tail <= 0
-
-        "#{text[0, head]}\n...[summarized]...\n#{text[-tail, tail]}"
+        if @summarizer
+          @summarizer.call(text, budget, counter)
+        else
+          @heuristic.call(text, budget, counter)
+        end
+      rescue StandardError
+        @heuristic.call(text, budget, counter)
       end
 
       def drop_to_budget(text, budget, counter)

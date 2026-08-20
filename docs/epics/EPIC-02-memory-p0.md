@@ -89,7 +89,9 @@ end
 
 - Collection par scope prefix : `atlas_project_agentai`
 - Embedding : adapter pluggable (OpenAI API ou local stub P0)
-- **P0** : stub embedding hash OK pour tests ; vrai embed P1
+- **P0** : stub embedding hash OK pour tests
+- **P1/P2** : `OpenaiEmbedding` si `OPENAI_API_KEY` — [EPIC-22](EPIC-22-early-stop-compress.md)
+- **P3** : client HTTP points + RRF — [EPIC-23](EPIC-23-qdrant-http.md)
 
 ## Definition of Done
 

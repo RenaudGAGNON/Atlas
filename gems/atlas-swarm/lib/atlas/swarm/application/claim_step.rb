@@ -40,6 +40,7 @@ module Atlas
         return missing_offer_error(mission_id, step_id) unless offer
         return Error.new("offer #{step_id} is #{offer.status}", code: :already_claimed) unless offer.open?
         return role_mismatch_error(agent, offer) unless offer.role == agent.role
+        return heartbeat_expired_error(agent) if agent.stale?
         unless dependencies_met?(offer)
           return Error.new("dependencies pending for #{step_id}", code: :dependency_pending)
         end
@@ -53,6 +54,10 @@ module Atlas
 
       def role_mismatch_error(agent, offer)
         Error.new("role #{agent.role} cannot claim #{offer.role} step", code: :role_mismatch)
+      end
+
+      def heartbeat_expired_error(agent)
+        Error.new("agent #{agent.id} heartbeat expired", code: :heartbeat_expired)
       end
 
       def dependencies_met?(offer)

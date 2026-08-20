@@ -4,15 +4,19 @@ Index des epics du plan Atlas Agent OS.
 
 Le cœur produit est **Teams + Workflow**. BMAD n'est pas le moteur : c'est un template de la Team DEV (`review` / `on_reject` dans `code_issue`, ou mission `examples/missions/oauth.yml`).
 
-**M2 est atteint** (EPIC-00 → EPIC-14, 2026-08-18). P1 clos (EPIC-01/05/06 Done). **P2** : [EPIC-15](EPIC-15-codegraph-mcp.md) … [EPIC-19](EPIC-19-admin-graphviz.md) Done P2-slice ; [EPIC-20](EPIC-20-swarm-lite-webview.md) Done P2-slice (Swarm lite local + `web_view`). Reste : Discord live token, Atropos GPU training, OAuth MCP interactif, Admin React complet, Swarm multi-hôtes.
+**M1 et M2 sont atteints** (2026-08-18). **P2-slice 15–22 est clos** (même date). **P3-slice 23–25 est clos** (même date). Il ne reste plus de story P0/P1 ouverte dans le code ; le backlog ci-dessous est volontairement **P3 / hors scope produit** (secrets, GPU, SPA, flotte).
+
+Suite de tests de référence : **232 examples, 0 failure** (2 pending : RSS opt-in, Qdrant live opt-in).
 
 ## Jalons
 
 | Jalon | Epics | Statut | Critère |
 |-------|-------|--------|---------|
-| **M1** | EPIC-00 … EPIC-06, EPIC-13 | Atteint — 2026-08-18 | Workflow `code_issue` P0, checkpoint resume, Context Budget, `atlas chat` |
-| **M2** | EPIC-07 … EPIC-12, EPIC-14 | Atteint — 2026-08-18 | Supervisor, Hindsight, validator/eval, router, Discord gateway, plugins, Teams |
-| **P2** | EPIC-15 … EPIC-20 | En cours — 2026-08-18 | MCP bearer, adapters/export, Neo4j, Atropos export, graph viz + admin Ruby, Swarm lite + web_view ; reste Discord live, OAuth interactif, Atropos GPU, Admin React, Swarm multi-hôtes |
+| **M1** | EPIC-00 … EPIC-06, EPIC-13 | **Atteint** — 2026-08-18 | Workflow `code_issue`, checkpoint resume, Context Budget, `atlas chat` |
+| **M2** | EPIC-07 … EPIC-12, EPIC-14 | **Atteint** — 2026-08-18 | Supervisor, Hindsight, validator/eval, router, Discord gateway, plugins, Teams |
+| **P2-slice** | EPIC-15 … EPIC-22 | **Clos** — 2026-08-18 | Codegraph, MCP, adapters, Neo4j, export Atropos, admin Ruby, Swarm lite, Discord live-ready, early-stop |
+| **P3-slice** | EPIC-23 … EPIC-25 | **Clos** — 2026-08-18 | Qdrant HTTP + RRF, summarize LLM opt-in, classifier router opt-in |
+| **P3 / hors scope** | (pas d'epic ouvert) | **Backlog** | Voir [Reste à faire](#reste-à-faire) |
 
 ## Vue d'ensemble
 
@@ -39,6 +43,46 @@ Le cœur produit est **Teams + Workflow**. BMAD n'est pas le moteur : c'est un t
 | [EPIC-18](EPIC-18-atropos-export.md) | Atropos export (no GPU) | P2 | P2 | Done P2-slice | `atlas-eval`, `atlas-cli` | EPIC-09, EPIC-16 |
 | [EPIC-19](EPIC-19-admin-graphviz.md) | Graph viz + admin opérateur | P2 | P2 | Done P2-slice | `atlas-admin`, `atlas-memory`, `atlas-cli` | EPIC-17, EPIC-03 |
 | [EPIC-20](EPIC-20-swarm-lite-webview.md) | Swarm lite + `web_view` | P2 | P2 | Done P2-slice | `atlas-swarm`, `atlas-response`, `atlas-admin`, `atlas-cli` | EPIC-07, EPIC-05, EPIC-19 |
+| [EPIC-21](EPIC-21-hardening.md) | Hardening Discord + MCP HTTP + Swarm TTL | P2 | P2 | Done P2-slice | `atlas-gateway`, `atlas-mcp`, `atlas-swarm`, `atlas-cli` | EPIC-11, EPIC-15, EPIC-20 |
+| [EPIC-22](EPIC-22-early-stop-compress.md) | Early stop + chat compress + embeddings | P2 | P2 | Done P2-slice | `atlas-workflow`, `atlas-eval`, `atlas-cli`, `atlas-memory` | EPIC-07, EPIC-04, EPIC-02 |
+| [EPIC-23](EPIC-23-qdrant-http.md) | Qdrant HTTP + recall hybride RRF | P3 | P3 | Done P3-slice | `atlas-memory` | EPIC-02, EPIC-22 |
+| [EPIC-24](EPIC-24-llm-summarize.md) | Summarize LLM optionnel | P3 | P3 | Done P3-slice | `atlas-context`, `atlas-supervisor`, `atlas-cli` | EPIC-04, EPIC-10, EPIC-22 |
+| [EPIC-25](EPIC-25-router-classifier.md) | Classifier LLM opt-in | P3 | P3 | Done P3-slice | `atlas-router`, `atlas-supervisor` | EPIC-10 |
+
+## Reste à faire
+
+Aucune epic P0/P1/P2 ouverte. **P3-slice 23–25 est livré** (Qdrant HTTP, summarize/classifier opt-in). Le reste est **P3** (besoin d'un token, d'un GPU, d'une SPA, ou d'une flotte).
+
+### P3 — nécessite secrets, GPU, ou un produit distinct
+
+| Sujet | Pourquoi ce n'est pas fait | Prérequis |
+|-------|----------------------------|-----------|
+| **E2E Discord live** | Chemin live-ready livré (EPIC-11 + 21) ; pas de test CI sans bot | `DISCORD_BOT_TOKEN` + `DISCORD_APPLICATION_ID` + intents |
+| **OAuth MCP interactif** | Bearer + rejet `:MCP_OAUTH_UNSUPPORTED` (EPIC-15/19) | Serveur d'autorisation OAuth (hors thèse Agent OS) |
+| **Atropos GPU / boucle RL** | Export JSONL seulement (EPIC-18) | GPU + pipeline Atropos externe |
+| **Admin React SPA** | UI opérateur Ruby/WEBrick volontaire (EPIC-19) | Décision produit de reprendre un clone Hermes Admin |
+| **Swarm multi-hôtes / discovery** | Swarm lite same-host (EPIC-20/21) | UDP/mDNS ou bus multi-processus dédié |
+| **API Gmail réelle** | Maildir fixture + stub live (EPIC-16) | OAuth Google |
+| **Indexeurs codegraph polyglottes** | Ruby Ripper seulement (EPIC-15) | Parsers TS/Python/Go |
+| **Planner LLM (DAG dynamique)** | DAG YAML validé par le moteur (EPIC-13) | Hors thèse « le moteur décide du processus » |
+| **Telegram / Slack / voice** | Discord texte only (EPIC-11) | Surfaces messaging additionnelles |
+| **OpenTelemetry** | JSON logs structurés | Stack obs dédiée |
+
+### Stubs / limites connues (pas des epics)
+
+| Zone | État actuel |
+|------|-------------|
+| Hindsight | Adapter HTTP + fallback Sequel ; pas de service Hindsight self-hosted dans Compose |
+| Qdrant | Client HTTP points + RRF ; dégradation FTS si down ; live skip sauf `ATLAS_LIVE_QDRANT=1` |
+| RuboCop | Offenses metrics préexistantes, non mass-corrigées |
+| RSS 100 fibers | Spec pending sauf `ATLAS_STRICT_FIBER_RSS=1` |
+| Reload tools | Redis PUB/SUB + clear registry ; pas un Zeitwerk unload complet |
+
+### Prochaine action possible (si on force P3)
+
+1. Checklist Discord live manuelle (token utilisateur) — pas de nouvelle gem
+2. Client Qdrant live (`ATLAS_LIVE_QDRANT=1`) si le service Compose profile `optional` est up
+3. Commit git du monorepo (jamais fait automatiquement)
 
 ## Gems livrées (24)
 
@@ -65,10 +109,20 @@ EPIC-07 ── EPIC-16
 EPIC-09 ── EPIC-16 ── EPIC-18
 EPIC-08 ── EPIC-17 ── EPIC-19
 EPIC-13 ── EPIC-16
-EPIC-07 ── EPIC-20
+EPIC-07 ── EPIC-20 ── EPIC-21
 EPIC-05 ── EPIC-20
 EPIC-19 ── EPIC-20
-EPIC-15 ── (bearer slice ; OAuth interactif hors scope)
+EPIC-07 ── EPIC-22
+EPIC-04 ── EPIC-22
+EPIC-02 ── EPIC-22
+EPIC-11 ── EPIC-21
+EPIC-15 ── EPIC-21
+EPIC-02 ── EPIC-23
+EPIC-22 ── EPIC-23
+EPIC-04 ── EPIC-24
+EPIC-10 ── EPIC-24
+EPIC-22 ── EPIC-24
+EPIC-10 ── EPIC-25
 ```
 
 ## Convention de nommage

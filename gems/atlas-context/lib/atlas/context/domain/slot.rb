@@ -5,10 +5,10 @@ module Atlas
     class Slot
       attr_reader :name, :budget, :policy, :content, :tokens_used, :action
 
-      def initialize(name:, budget:, policy:)
+      def initialize(name:, budget:, policy:, summarizer: nil)
         @name = name.to_sym
         @budget = budget
-        @policy = policy.is_a?(PackingPolicy) ? policy : PackingPolicy.new(policy)
+        @policy = policy.is_a?(PackingPolicy) ? policy : PackingPolicy.new(policy, summarizer: summarizer)
         @content = +""
         @tokens_used = 0
         @action = :empty

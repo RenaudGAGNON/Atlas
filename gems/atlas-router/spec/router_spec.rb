@@ -22,6 +22,74 @@ RSpec.describe Atlas::Router::ResolveModel do
     spec = resolver.call(task: { task_role: "architect" }).value!
     expect(spec.model).to eq("anthropic/claude-sonnet-4")
   end
+
+  it "does not invoke a classifier when YAML already matches" do
+    called = false
+    classifier = lambda { |task:, labels:|
+      called = true
+      { task_role: "architect" }
+    }
+    resolver = described_class.new(
+      config: { "router" => { "default_model" => "local/test", "rules" => [
+        { "match" => { "task_role" => "developer" }, "model" => "openai/gpt-4o" }
+      ] } },
+      classifier: classifier
+    )
+    spec = resolver.call(task: { task_role: "developer" }).value!
+    expect(spec.model).to eq("openai/gpt-4o")
+    expect(called).to be(false)
+  end
+
+  it "uses an injected classifier when role and type are missing" do
+    classifier = lambda { |task:, labels:|
+      expect(labels[:task_roles]).to include("architect")
+      { task_role: "architect" }
+    }
+    resolver = described_class.new(
+      config: {
+        "router" => {
+          "default_model" => "local/test",
+          "rules" => [{ "match" => { "task_role" => "architect" }, "model" => "anthropic/claude-sonnet-4" }]
+        }
+      },
+      classifier: classifier
+    )
+    spec = resolver.call(task: { objective: "design the API" }).value!
+    expect(spec.model).to eq("anthropic/claude-sonnet-4")
+    expect(spec.rule_matched).to eq("architect")
+  end
+
+  it "falls back to the default model when the classifier fails" do
+    classifier = lambda { |task:, labels:| raise "llm down" }
+    resolver = described_class.new(
+      config: { "router" => { "default_model" => "local/test" } },
+      classifier: classifier
+    )
+    spec = resolver.call(task: { objective: "unclear" }).value!
+    expect(spec.model).to eq("local/test")
+  end
+
+  it "keeps the classifier off by default" do
+    expect(described_class.new.classifier_enabled?).to be(false)
+  end
+end
+
+RSpec.describe Atlas::Router::LlmTaskClassifier do
+  it "parses a JSON role from the LLM" do
+    complete = lambda { |messages:, model:|
+      expect(model).to eq("openai/gpt-4o-mini")
+      { content: '{"task_role":"developer"}' }
+    }
+    classifier = described_class.new(complete: complete, model: "openai/gpt-4o-mini")
+    result = classifier.call(task: { objective: "write code" }, labels: { task_roles: %w[developer reviewer] })
+    expect(result[:task_role]).to eq("developer")
+  end
+
+  it "returns nil when the LLM payload is invalid" do
+    complete = lambda { |messages:, model:| { content: "not json" } }
+    classifier = described_class.new(complete: complete, model: "openai/gpt-4o-mini")
+    expect(classifier.call(task: {}, labels: { task_roles: ["developer"] })).to be_nil
+  end
 end
 
 RSpec.describe Atlas::Router::BudgetGuard do

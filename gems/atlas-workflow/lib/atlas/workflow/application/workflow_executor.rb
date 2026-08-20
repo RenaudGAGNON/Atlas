@@ -16,7 +16,9 @@ module Atlas
         human_approval: nil,
         condition_evaluator: nil,
         on_async: nil,
-        run_turn: nil
+        run_turn: nil,
+        early_stop_min_score: nil,
+        on_step_done: nil
       )
         @handler_registry = handler_registry
         @llm_provider = llm_provider || StubLlmProvider.new
@@ -24,6 +26,8 @@ module Atlas
         @condition_evaluator = condition_evaluator || ConditionEvaluator.new
         @on_async = on_async
         @run_turn = run_turn
+        @early_stop_min_score = early_stop_min_score
+        @on_step_done = on_step_done
       end
 
       def run(workflow:, inputs: {}, blackboard: nil)
@@ -250,6 +254,24 @@ module Atlas
 
         step_run.mark_done!(output: output)
         write_outputs(step, run, output)
+        apply_early_stop!(workflow, run)
+      end
+
+      def apply_early_stop!(workflow, run)
+        threshold = @early_stop_min_score || workflow.early_stop_min_score
+        return if threshold.nil?
+        return unless @on_step_done
+
+        decision = @on_step_done.call(run: run, workflow: workflow, threshold: threshold)
+        return unless decision == :early_stop
+
+        workflow.steps.each do |pending_step|
+          pending_run = run.step_run(pending_step.id)
+          next unless pending_run.pending?
+          next if pending_step.always
+
+          pending_run.mark_skipped!(reason: "early_stop")
+        end
       end
 
       def handle_failure_with_retry(workflow, run, step, step_run, error)

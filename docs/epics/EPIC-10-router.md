@@ -84,11 +84,11 @@ On 429 / 5xx from provider :
 
 **Livré** : règles YAML rôle → modèle, FallbackChain 429, BudgetGuard unitaire, `RunTurn` passe les tokens consommés, Supervisor s'arrête sur `BudgetExceededError`.
 
-**Restant** : classifier LLM (hors scope).
+**Restant** : rien P1. Classifier LLM opt-in → [EPIC-25](EPIC-25-router-classifier.md).
 
 ## Hors scope
 
-- LLM-based classifier
+- LLM-based classifier → [EPIC-25](EPIC-25-router-classifier.md) (opt-in, défaut off)
 - Cost prediction ML
 - Per-token realtime billing API
 

@@ -19,18 +19,18 @@ module Atlas
       end
 
       def heartbeat(id)
-        updated = @db[TABLE].where(id: id.to_s).update(last_heartbeat: Time.now.utc)
+        updated = @db[TABLE].where(id: id.to_s).update(last_heartbeat: Time.now)
         return nil if updated.zero?
 
         find(id)
       end
 
       def mark_busy(id)
-        @db[TABLE].where(id: id.to_s).update(status: "busy", last_heartbeat: Time.now.utc)
+        @db[TABLE].where(id: id.to_s).update(status: "busy", last_heartbeat: Time.now)
       end
 
       def mark_idle(id)
-        @db[TABLE].where(id: id.to_s).update(status: "idle", last_heartbeat: Time.now.utc)
+        @db[TABLE].where(id: id.to_s).update(status: "idle", last_heartbeat: Time.now)
       end
 
       def find(id)
@@ -47,7 +47,7 @@ module Atlas
       private
 
       def attributes(agent_id, role, team, status)
-        now = Time.now.utc
+        now = Time.now
         {
           id: agent_id,
           role: role.to_s,

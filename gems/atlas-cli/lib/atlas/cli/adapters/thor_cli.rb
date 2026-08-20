@@ -44,10 +44,16 @@ module Atlas
 
           tool_registry = Atlas::Tools::Boot.default_registry
           memory_store = Atlas::Memory::InMemoryStore.new
-          context_builder = Atlas::Context::BuildContext.new(
-            recall_memory: ->(query:, limit:) { memory_store.recall(query: query, scope: "project:repl", limit: limit) }
-          )
           provider = Atlas::Runtime::ProviderFactory.build
+          summarizer = Atlas::Supervisor::MemoryContextWiring.slot_summarizer(llm_provider: provider)
+          context_builder = Atlas::Context::BuildContext.new(
+            recall_memory: lambda { |query:, limit:|
+              memory_store.recall(query: query, scope: "project:repl", limit: limit)
+            },
+            summarizer: summarizer
+          )
+          interrupt_registry = Atlas::Runtime::InterruptTurn.new
+          repl = nil
           unless Atlas::Runtime::ProviderFactory.openai_configured?
             provider.register("developer") do |messages|
               if messages.any? { |m| m[:role] == :tool }
@@ -66,14 +72,19 @@ module Atlas
           run_turn = Atlas::Runtime::RunTurn.new(
             llm_provider: provider,
             tool_registry: tool_registry,
-            context_builder: context_builder
+            context_builder: context_builder,
+            interrupt_registry: interrupt_registry,
+            on_turn_registered: ->(turn_id) { repl&.note_active_turn(turn_id) }
           )
 
-          ChatRepl.new(
+          repl = ChatRepl.new(
             run_turn: run_turn,
             tool_registry: tool_registry,
-            memory_store: memory_store
-          ).run
+            memory_store: memory_store,
+            interrupt_registry: interrupt_registry,
+            summarizer: summarizer
+          )
+          repl.run
         end
 
         desc "mission SUBCOMMAND", "Mission lifecycle commands"

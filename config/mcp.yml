@@ -1,8 +1,16 @@
-# MCP stdio / HTTP tools (EPIC-15). Interactive OAuth is out of scope.
+# MCP stdio / HTTP tools (EPIC-15 / EPIC-21). Interactive OAuth is out of scope.
 # Optional bearer: set token_env and export the variable. Atlas sends Authorization: Bearer …
 # inject_prompts: when true, prompts/get text is prepended to agent system prompts.
 inject_prompts: true
 # auth:
 #   type: bearer
 #   token_env: MCP_TOKEN
+# HTTP JSON-RPC (no interactive OAuth dance):
+# servers:
+#   - name: remote
+#     transport: http
+#     url: http://127.0.0.1:8765/mcp
+#     auth:
+#       type: bearer
+#       token_env: MCP_TOKEN
 servers: []

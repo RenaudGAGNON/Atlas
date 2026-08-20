@@ -4,7 +4,7 @@ module Atlas
   module Team
     class TeamDefinition
       attr_reader :id, :description, :default_workflow, :roles, :workflows, :success_metrics,
-                  :role_profiles_dir
+                  :role_profiles_dir, :early_stop_min_score
 
       def initialize(
         id:,
@@ -13,7 +13,8 @@ module Atlas
         roles: [],
         workflows: [],
         success_metrics: [],
-        role_profiles_dir: nil
+        role_profiles_dir: nil,
+        early_stop_min_score: nil
       )
         @id = id.to_s
         @description = description.to_s
@@ -22,6 +23,7 @@ module Atlas
         @workflows = Array(workflows).map(&:to_s)
         @success_metrics = Array(success_metrics).map(&:to_s)
         @role_profiles_dir = role_profiles_dir
+        @early_stop_min_score = early_stop_min_score.nil? ? nil : Float(early_stop_min_score)
       end
 
       def workflow?(workflow_id)

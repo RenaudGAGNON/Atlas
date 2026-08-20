@@ -65,7 +65,8 @@ module Atlas
           llm_provider: llm_provider,
           base_tool_registry: base_tool_registry,
           budget: budget,
-          mission: mission
+          mission: mission,
+          workflow: workflow
         )
 
         exec_result = if resume_step
@@ -173,7 +174,7 @@ module Atlas
         )
       end
 
-      def build_executor(llm_provider:, base_tool_registry:, budget:, mission:)
+      def build_executor(llm_provider:, base_tool_registry:, budget:, mission:, workflow:)
         base_registry = base_tool_registry || Atlas::Tools::Boot.default_registry
         attach_mcp(base_registry)
         role_tools = RoleToolRegistry.new(base_registry: base_registry, team_registry: @team_registry)
@@ -181,7 +182,7 @@ module Atlas
         handler_registry = Atlas::Workflow::HandlerRegistry.new
         Atlas::Tools::WorkflowHandlers.register_all(handler_registry)
 
-        router = build_router
+        router = build_router(llm_provider: llm_provider)
         provider = wrap_provider(llm_provider || build_stub_llm, router)
         memory_store = MemoryContextWiring.memory_store(@db)
         blackboard_store = Atlas::Mission::SequelBlackboardStore.new(@db)
@@ -190,7 +191,8 @@ module Atlas
           blackboard_store: blackboard_store,
           mission: mission,
           db: @db,
-          system_prompt: mcp_system_prompt
+          system_prompt: mcp_system_prompt,
+          llm_provider: provider
         )
 
         reload_subscriber = build_reload_subscriber(base_registry)
@@ -227,8 +229,27 @@ module Atlas
           handler_registry: handler_registry,
           llm_provider: provider,
           run_turn: run_turn,
-          human_approval: @human_approval
+          human_approval: @human_approval,
+          early_stop_min_score: early_stop_threshold(workflow: workflow, mission: mission),
+          on_step_done: early_stop_callback
         )
+      end
+
+      def early_stop_callback
+        lambda do |run:, workflow:, threshold:|
+          score = Atlas::Eval::EvaluateMission.progress_score(artifacts: run.blackboard)
+          score >= threshold ? :early_stop : nil
+        end
+      end
+
+      def early_stop_threshold(workflow:, mission:)
+        return workflow.early_stop_min_score if workflow&.early_stop_min_score
+
+        team_id = mission.team_id
+        result = @team_registry.find(team_id)
+        return nil if result.failure?
+
+        result.value!.early_stop_min_score
       end
 
       def attach_mcp(registry)
@@ -312,8 +333,17 @@ module Atlas
         end
       end
 
-      def build_router
-        Atlas::Router::ResolveModel.new
+      def build_router(llm_provider: nil)
+        resolver = Atlas::Router::ResolveModel.new
+        return resolver unless llm_provider && resolver.classifier_enabled?
+
+        classifier = Atlas::Router::LlmTaskClassifier.new(
+          complete: lambda { |messages:, model:|
+            llm_provider.complete(messages: messages, model: model)
+          },
+          model: resolver.classifier_model
+        )
+        Atlas::Router::ResolveModel.new(classifier: classifier)
       end
 
       def wrap_provider(provider, router)

@@ -7,8 +7,8 @@ Gem::Specification.new do |spec|
   spec.version = Atlas::Mcp::VERSION
   spec.authors = ["Atlas Contributors"]
   spec.email = ["dev@atlas.local"]
-  spec.summary = "MCP stdio plugin host for Atlas"
-  spec.description = "Spawns MCP servers over stdio, discovers tools, and registers them into ToolRegistry."
+  spec.summary = "MCP stdio/HTTP plugin host for Atlas"
+  spec.description = "Talks to MCP servers over stdio or HTTP JSON-RPC, discovers tools, and registers them into ToolRegistry."
   spec.homepage = "https://github.com/atlas/atlas"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 4.0.0"

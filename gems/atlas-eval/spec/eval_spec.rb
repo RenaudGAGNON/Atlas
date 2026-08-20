@@ -43,6 +43,13 @@ RSpec.describe Atlas::Eval::EvaluateMission do
     expect(report.scores[:tests]).to be < 0.6
     expect(report.failure_candidates).not_to be_empty
   end
+
+  it "scores in-progress artifacts without penalizing remaining steps" do
+    score = described_class.progress_score(
+      artifacts: { "artifacts" => { "notes" => "tests pass README documentation" } }
+    )
+    expect(score).to be >= 0.7
+  end
 end
 
 RSpec.describe Atlas::Eval::ExportAtroposDataset do

@@ -7,13 +7,20 @@ module Atlas
 
       ModelSpec = Data.define(:model, :rule_matched)
 
-      def initialize(config: nil, config_path: nil)
+      def initialize(config: nil, config_path: nil, classifier: nil)
         @config = config || load_config(config_path)
+        @classifier = classifier
       end
 
       def call(task: {}, mission: nil, budget_state: nil)
         role = extract(task, :task_role) || extract(task, :role)
         task_type = extract(task, :task_type) || extract(task, :type)
+
+        if role.nil? && task_type.nil?
+          classified = classify_task(task)
+          role = classified && (classified[:task_role] || classified["task_role"])
+          task_type = classified && (classified[:task_type] || classified["task_type"])
+        end
 
         model = match_rule(role: role, task_type: task_type) ||
                 mission_default(mission) ||
@@ -28,6 +35,28 @@ module Atlas
 
       def budget_config
         @config.dig("budget") || @config.dig(:budget) || {}
+      end
+
+      def classifier_enabled?
+        return true if ENV["ATLAS_ROUTER_CLASSIFIER"] == "1"
+
+        value = classifier_config["enabled"] || classifier_config[:enabled]
+        value == true || value.to_s == "1" || value.to_s == "true"
+      end
+
+      def classifier_model
+        classifier_config["model"] || classifier_config[:model] || "openai/gpt-4o-mini"
+      end
+
+      def known_labels
+        roles = []
+        types = []
+        rules.each do |rule|
+          match = rule["match"] || rule[:match] || {}
+          roles << (match["task_role"] || match[:task_role])
+          types << (match["task_type"] || match[:task_type])
+        end
+        { task_roles: roles.compact.uniq, task_types: types.compact.uniq }
       end
 
       private
@@ -90,6 +119,19 @@ module Atlas
 
       def extract(hash, key)
         hash[key] || hash[key.to_s]
+      end
+
+      def classify_task(task)
+        return nil unless @classifier
+
+        @classifier.call(task: task, labels: known_labels)
+      rescue StandardError
+        nil
+      end
+
+      def classifier_config
+        router = @config["router"] || @config[:router] || @config
+        router["classifier"] || router[:classifier] || {}
       end
     end
   end

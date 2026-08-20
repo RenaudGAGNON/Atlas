@@ -25,11 +25,16 @@ module Atlas
       private
 
       def normalize_server(server, global_auth)
+        url = server[:url].to_s
+        transport = server[:transport].to_s
+        transport = "http" if transport.empty? && !url.empty?
+        transport = "stdio" if transport.empty?
         {
           name: server[:name].to_s,
+          transport: transport,
           command: server[:command].to_s,
           args: Array(server[:args]).map(&:to_s),
-          url: server[:url].to_s,
+          url: url,
           auth: normalize_auth(server[:auth]) || global_auth
         }
       end

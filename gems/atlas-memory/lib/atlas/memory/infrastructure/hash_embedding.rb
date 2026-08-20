@@ -5,6 +5,10 @@ module Atlas
     class HashEmbedding
       DIMENSIONS = 8
 
+      def dimensions
+        DIMENSIONS
+      end
+
       def embed(text)
         digest = Digest::SHA256.hexdigest(text.to_s)
         digest.chars.each_slice(4).take(DIMENSIONS).map do |chunk|

@@ -104,8 +104,14 @@ module Atlas
       end
 
       def build_client(server, headers)
+        transport = server[:transport].to_s
         url = server[:url].to_s.strip
-        return HttpClient.new(url: url, headers: headers) unless url.empty?
+        http = transport == "http" || (transport.empty? && !url.empty?)
+        if http
+          raise Error, "MCP HTTP transport requires url" if url.empty?
+
+          return HttpClient.new(url: url, headers: headers)
+        end
 
         @client_class.new(command: server[:command], args: server[:args], headers: headers)
       end

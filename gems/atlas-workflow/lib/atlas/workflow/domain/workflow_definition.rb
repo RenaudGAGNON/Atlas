@@ -3,13 +3,14 @@
 module Atlas
   module Workflow
     class WorkflowDefinition
-      attr_reader :id, :team, :inputs_schema, :steps
+      attr_reader :id, :team, :inputs_schema, :steps, :early_stop_min_score
 
-      def initialize(id:, team:, inputs_schema: {}, steps: [])
+      def initialize(id:, team:, inputs_schema: {}, steps: [], early_stop_min_score: nil)
         @id = WorkflowId.new(id)
         @team = team.to_s
         @inputs_schema = normalize_inputs_schema(inputs_schema)
         @steps = build_steps(steps)
+        @early_stop_min_score = coerce_score(early_stop_min_score)
 
         validate!
         @steps_by_id = @steps.to_h { |step| [step.id, step] }
@@ -40,6 +41,14 @@ module Atlas
         return {} if schema.nil?
 
         schema.transform_keys(&:to_s)
+      end
+
+      def coerce_score(value)
+        return nil if value.nil? || value.to_s.strip.empty?
+
+        Float(value)
+      rescue ArgumentError, TypeError
+        raise Atlas::Types::ValidationError, "early_stop.min_score must be a number"
       end
 
       def validate!

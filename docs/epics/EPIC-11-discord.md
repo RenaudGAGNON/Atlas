@@ -1,6 +1,6 @@
 # EPIC-11 — Discord gateway
 
-**Statut** : Done (M2) — 2026-08-18
+**Statut** : Done (M2) — 2026-08-18 · live-ready P2-slice → [EPIC-21](EPIC-21-hardening.md)
 
 | Attribut | Valeur |
 |----------|--------|
@@ -84,17 +84,20 @@ bundle exec ruby scripts/register_discord_slash_commands.rb
 
 Variables : `DISCORD_BOT_TOKEN`, `DISCORD_APPLICATION_ID` (jamais committer).
 
-## Manual test checklist (requires `DISCORD_BOT_TOKEN`)
+## Manual test checklist (requires `DISCORD_BOT_TOKEN` — never CI)
 
-1. Copy `config/gateway/discord.yml` and add your Discord user ID to `allowed_users`
-2. Export token: `export DISCORD_BOT_TOKEN=...` (never commit)
-3. Run `bundle exec atlas gateway setup` and verify template output
-4. Invite bot to a test server with DM permissions
-5. Run `bundle exec atlas gateway start` — expect `Discord gateway ready` on stderr
-6. Send a DM — expect Atlas reply (mock provider returns text in dev)
-7. Run `/new`, `/model`, `/usage`, `/stop` slash commands
-8. Remove your user ID — expect pairing instructions only
-9. Kill worker subprocess — gateway should respawn (see logs)
+Checklist live complète (intents, pairing, `/stop`, mission notify) : [EPIC-21](EPIC-21-hardening.md).
+
+1. Create a bot at https://discord.com/developers/applications — enable **Message Content Intent** and Direct Messages. Invite with `bot` + `applications.commands`.
+2. Copy `config/gateway/discord.yml` and add your Discord user ID to `allowed_users` (or use pairing).
+3. Export credentials (never commit): `DISCORD_BOT_TOKEN`, `DISCORD_APPLICATION_ID`.
+4. Optional notify: `REDIS_URL` + `DISCORD_NOTIFY_CHANNEL`.
+5. Run `bundle exec ruby exe/atlas gateway setup` and verify template output.
+6. Run `bundle exec ruby exe/atlas gateway start` — expect slash registration (if APPLICATION_ID) then `Discord gateway ready`.
+7. Send a DM — expect Atlas reply (mock provider in dev). Unknown user → pairing instructions only.
+8. Run `/new`, `/model`, `/usage`, `/stop` (interrupts the active turn).
+9. With gateway + Redis: run a workflow → mission status posted on the notify channel.
+10. Kill worker subprocess — gateway should respawn (see logs). CI stays green without a token.
 
 ## Implementation status
 
@@ -104,14 +107,15 @@ Variables : `DISCORD_BOT_TOKEN`, `DISCORD_APPLICATION_ID` (jamais committer).
 - [x] Pairing allowlist via `config/gateway/discord.yml`
 - [x] CLI: `atlas gateway start`, `atlas gateway setup`
 - [x] Response rendering via `DiscordRenderer`
-- [x] `HandleMissionNotify` (protocol mock, post à la fin de mission)
-- [x] Specs: protocol, pairing, subprocess mock, `/stop`, crash recovery, mission notify
+- [x] `HandleMissionNotify` (protocol `send_message` on mission complete)
+- [x] Optional slash register on `gateway start` (`SlashCommandRegistrar`, HTTP mocké)
+- [x] Specs: protocol, pairing, subprocess mock, `/stop`, crash recovery, mission notify, slash register
 
 ## Livré vs Restant
 
-**Livré** : subprocess JSON-line, pairing, slash commands, `HandleMessage` / `HandleSlashCommand`, CLI gateway, recovery worker, `HandleMissionNotify` + bus Redis `mission:status`.
+**Livré** : subprocess JSON-line, pairing, slash commands, `HandleMessage` / `HandleSlashCommand`, CLI gateway, recovery worker, `HandleMissionNotify` + bus Redis `mission:status`, register slash optionnel.
 
-**Restant** : token live Discord (P2).
+**Restant** : E2E live Discord (token utilisateur) — P3, [index](README.md#reste-à-faire).
 
 ## Hors scope
 

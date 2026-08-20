@@ -10,7 +10,9 @@ module Atlas
         tool_registry:,
         renderer: Atlas::Response::CLIRenderer.new,
         model: "gpt-4o-mini",
-        memory_store: nil
+        memory_store: nil,
+        interrupt_registry: nil,
+        summarizer: nil
       )
         @run_turn = run_turn
         @tool_registry = tool_registry
@@ -18,6 +20,9 @@ module Atlas
         @model = model
         @session_id = SecureRandom.uuid
         @memory_store = memory_store
+        @interrupt_registry = interrupt_registry
+        @summarizer = summarizer
+        @active_turn_id = nil
       end
 
       def run
@@ -31,7 +36,9 @@ module Atlas
         end
       end
 
-      private
+      def note_active_turn(turn_id)
+        @active_turn_id = turn_id
+      end
 
       def handle_input(line)
         stripped = line.strip
@@ -61,6 +68,8 @@ module Atlas
         end
       end
 
+      private
+
       def handle_slash(command)
         parts = command.split(/\s+/, 2)
         name = parts[0]
@@ -81,7 +90,7 @@ module Atlas
           @model = arg || resolved
           puts "Model: #{@model}"
         when "/stop"
-          puts "Interrupt stub (no active turn fiber)"
+          interrupt_active_turn
         when "/usage"
           plan = Atlas::Context::BudgetSessionStore.last if defined?(Atlas::Context)
           if plan
@@ -90,9 +99,45 @@ module Atlas
             puts "No context budget plan recorded yet."
           end
         when "/compress"
-          puts "Compress stub — logged only"
+          compress_last_plan
         else
           puts "Unknown command: #{name}"
+        end
+      end
+
+      def interrupt_active_turn
+        unless @interrupt_registry && @active_turn_id
+          puts "No active turn to interrupt."
+          return
+        end
+
+        result = @interrupt_registry.call(turn_id: @active_turn_id)
+        if result.success?
+          puts "Interrupted turn #{@active_turn_id}"
+        else
+          puts "No active turn to interrupt."
+        end
+      end
+
+      def compress_last_plan
+        unless defined?(Atlas::Context)
+          puts "Context budget is unavailable."
+          return
+        end
+
+        plan = Atlas::Context::BudgetSessionStore.last
+        unless plan
+          puts "No context budget plan to compress — send a message first."
+          return
+        end
+
+        result = Atlas::Context::CompressPlan.new(summarizer: @summarizer).call(plan)
+        if result.success?
+          compressed = result.value!
+          Atlas::Context::BudgetSessionStore.record(compressed)
+          puts JSON.generate(compressed.to_h)
+        else
+          puts "Compress failed: #{result.failure}"
         end
       end
     end

@@ -3,6 +3,8 @@
 require "bundler/setup"
 
 # Foundation gems only — avoid loading root atlas meta-gem in unit tests.
+require "atlas/memory"
+require "atlas/context"
 require "atlas/types"
 require "atlas/ports"
 require "atlas/events"

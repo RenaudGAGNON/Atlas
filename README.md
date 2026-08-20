@@ -4,7 +4,7 @@ Agent OS Ruby — orchestration déterministe au-dessus d'un runtime agent minim
 
 Le cœur n'est pas BMAD : ce sont les **Teams** (`atlas-team`) et le **moteur de workflow** YAML (`atlas-workflow`). BMAD est un template de la Team DEV (sous-graphe `review` / `on_reject`, ou mission `examples/missions/oauth.yml`).
 
-**M2 est complet** (EPIC-00 → EPIC-14 livrés). Les gaps P1 sont fermés. **P2** : [EPIC-15](docs/epics/EPIC-15-codegraph-mcp.md) … [EPIC-19](docs/epics/EPIC-19-admin-graphviz.md) Done P2-slice ; [EPIC-20](docs/epics/EPIC-20-swarm-lite-webview.md) Done P2-slice (Swarm lite local + `web_view`). Reste : Discord live token, Atropos GPU training, OAuth MCP interactif, Admin React complet, Swarm multi-hôtes.
+**M1 et M2 sont atteints** (2026-08-18). **P2-slice EPIC-15 … EPIC-22 est clos**. **P3-slice EPIC-23 … EPIC-25** (Qdrant HTTP, summarize LLM opt-in, classifier router opt-in) est clos. Backlog restant : [Reste à faire](docs/epics/README.md#reste-à-faire) (Discord live, OAuth MCP, Atropos GPU, Admin React, Swarm multi-hôtes).
 
 ## Documentation
 
@@ -119,9 +119,15 @@ RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas workflow run examples/workflows/ob
 # http://127.0.0.1:3847/health
 # http://127.0.0.1:3847/missions/:id/view
 
-# Swarm lite (same-host / same-DB — no fleet discovery)
+# Swarm lite (same-host / same-DB — no fleet discovery; stale agents cannot claim)
 # RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas swarm register --role developer --team dev
 # RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas swarm status
+
+# Discord live-ready (requires DISCORD_BOT_TOKEN + DISCORD_APPLICATION_ID — never commit)
+# Slash commands register on start when both env vars are set; CI stays green without them.
+# RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas gateway setup
+# RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas gateway start
+# Mission notify: REDIS_URL + DISCORD_NOTIFY_CHANNEL while the gateway is running.
 
 # Interactive chat REPL (mock provider + echo tool)
 RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas chat
@@ -133,7 +139,7 @@ RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas chat
 |-------|-------|--------|
 | **M1** | EPIC-00 … EPIC-06, EPIC-13 | Atteint — 2026-08-18 — workflow `code_issue`, checkpoint resume, Context Budget, `atlas chat` |
 | **M2** | EPIC-07 … EPIC-12, EPIC-14 | Atteint — 2026-08-18 — Supervisor, Memory P1, validator/eval, router, Discord gateway, plugins, Teams |
-| **P2** | EPIC-15 … EPIC-20 | En cours — 2026-08-18 — Swarm lite + web_view livrés ; reste Discord live, OAuth interactif, Atropos GPU, Admin React, Swarm multi-hôtes |
+| **P2** | EPIC-15 … EPIC-21 | En cours — 2026-08-18 — hardening Discord/MCP/Swarm livré ; reste E2E Discord live, OAuth interactif, Atropos GPU, Admin React, Swarm multi-hôtes |
 
 ## Structure monorepo
 
@@ -158,10 +164,10 @@ gems/
   atlas-plugin-hermes-fc/   # Hermes function-calling format
   atlas-plugin-caveman/     # Context compression
   atlas-plugin-codegraph/   # Ruby codegraph indexer
-  atlas-mcp/                # MCP stdio/HTTP host (bearer optionnel ; OAuth interactif hors scope)
+  atlas-mcp/                # MCP stdio/HTTP host (`transport: http`, bearer ; OAuth interactif hors scope)
   atlas-admin/              # Operator UI loopback (WEBrick, pas un clone Hermes Admin)
-  atlas-swarm/              # Swarm lite (registry + offer/claim same-host, pas de flotte)
-  atlas-gateway/            # Discord gateway (subprocess, pairing)
+  atlas-swarm/              # Swarm lite (registry + offer/claim + heartbeat TTL, pas de flotte)
+  atlas-gateway/            # Discord gateway (subprocess, pairing, slash register optionnel)
   atlas-cli/                # Thor CLI
 exe/atlas                   # binstub → Atlas::CLI.start
 config/teams/               # Team YAML
@@ -198,10 +204,10 @@ docker/                     # compose.memory.yml
 | `atlas-plugin-hermes-fc` | Format function calling Hermes |
 | `atlas-plugin-caveman` | Compression metadata contexte |
 | `atlas-plugin-codegraph` | Indexeur Ruby → `.atlas/codegraph.json` |
-| `atlas-mcp` | Host MCP stdio/HTTP (`tools` / `resources` / `prompts`, bearer optionnel) |
+| `atlas-mcp` | Host MCP stdio/HTTP (`transport: http`, `tools` / `resources` / `prompts`, bearer optionnel) |
 | `atlas-admin` | UI opérateur loopback (missions + graph viz HTML) — pas un clone Hermes Admin |
-| `atlas-swarm` | Swarm lite : registry + offer/claim same-DB (pas de discovery / flotte) |
-| `atlas-gateway` | Discord (subprocess, pairing, slash commands) |
+| `atlas-swarm` | Swarm lite : registry + offer/claim + heartbeat TTL same-DB (pas de discovery / flotte) |
+| `atlas-gateway` | Discord (subprocess, pairing, slash commands, mission notify) |
 | `atlas-cli` | Thor : chat, mission, workflow, doctor, validate, plugins, mcp, export, graph, admin, swarm, gateway |
 
 Boundaries enforcees : `bin/architecture` / `bundle exec rake architecture:check` / CI.
@@ -231,3 +237,4 @@ Boundaries enforcees : `bin/architecture` / `bundle exec rake architecture:check
 | [EPIC-18](docs/epics/EPIC-18-atropos-export.md) | Atropos export (no GPU) | P2 | Done P2-slice |
 | [EPIC-19](docs/epics/EPIC-19-admin-graphviz.md) | Graph viz + admin opérateur | P2 | Done P2-slice |
 | [EPIC-20](docs/epics/EPIC-20-swarm-lite-webview.md) | Swarm lite + ResponseDSL `web_view` | P2 | Done P2-slice |
+| [EPIC-21](docs/epics/EPIC-21-hardening.md) | Hardening Discord + MCP HTTP + Swarm TTL | P2 | Done P2-slice |

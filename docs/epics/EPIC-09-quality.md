@@ -104,7 +104,7 @@ Mission complete → RunEval(mission_id) → Evaluator agent (1 turn)
 
 **Livré** : `atlas validate` et `--watch` (polling mtime), ValidateRegistry / ValidateTools, eval post-mission, hook pre-commit, gem `redis`, PUBLISH/SUBSCRIBE quand `REDIS_URL` est défini, `subscribe` au boot supervisor.
 
-**Restant** : reload Zeitwerk complet (clear registry + `register_all` seulement).
+**Restant** : reload Zeitwerk complet (clear registry + `register_all` seulement) — limite connue, [index](README.md#reste-à-faire).
 
 ## Références
 

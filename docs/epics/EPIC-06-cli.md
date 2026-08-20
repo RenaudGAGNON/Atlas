@@ -36,7 +36,7 @@ atlas mcp list                      # EPIC-15, optionnel
 | `/model [name]` | Switch provider/model |
 | `/stop` | Interrupt turn (Fiber.interrupt) |
 | `/usage` | Dernier Context Budget plan |
-| `/compress` | Stub P0 — log only |
+| `/compress` | Re-pack Context Budget (slots volatiles, ratio 0.5) — [EPIC-22](EPIC-22-early-stop-compress.md) |
 
 ## Architecture
 
@@ -97,9 +97,9 @@ Mission BMAD 3 agents :
 
 ## Livré vs Restant
 
-**Livré** : `atlas chat`, `mission start/run/status/resume/blackboard/approve`, `workflow run`, `doctor` (CI), `validate` (+ `--watch`), `plugins`, `gateway`, `mcp list`, profiles SQLite.
+**Livré** : `atlas chat` (`/stop` InterruptTurn, `/compress` EPIC-22, `/usage`), `mission start/run/status/resume/blackboard/approve`, `workflow run`, `doctor` (CI), `validate` (+ `--watch`), `plugins`, `gateway`, `mcp`, `export`, `graph`, `admin`, `swarm`, profiles SQLite.
 
-**Restant** : rien P0.
+**Restant** : rien P0/P1. Surfaces P3 → [index](README.md#reste-à-faire).
 
 ## Hors scope
 

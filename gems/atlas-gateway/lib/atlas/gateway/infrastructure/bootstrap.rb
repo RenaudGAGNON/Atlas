@@ -74,7 +74,8 @@ module Atlas
           adapter: discord_adapter,
           handle_message: handle_message,
           handle_slash_command: handle_slash,
-          handle_mission_notify: handle_mission
+          handle_mission_notify: handle_mission,
+          slash_registrar: SlashCommandRegistrar.new
         )
 
         {

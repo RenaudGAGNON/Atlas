@@ -205,5 +205,35 @@ RSpec.describe Atlas::Workflow::WorkflowExecutor do
       expect(result.value!.step_run("slow")).to be_done
       expect(elapsed).to be < 2
     end
+
+    it "skips remaining non-always steps on early_stop" do
+      registry.register("test.prep") { |_ctx| { notes: "ok" } }
+      registry.register("test.extra") { |_ctx| { ran: true } }
+      registry.register("test.cleanup") { |_ctx| { cleaned: true } }
+
+      workflow = Atlas::Workflow::WorkflowDefinition.new(
+        id: "early",
+        team: "dev",
+        early_stop_min_score: 0.7,
+        steps: [
+          tool_step("prep"),
+          tool_step("extra", depends_on: %w[prep]),
+          tool_step("cleanup", depends_on: %w[extra], always: true)
+        ]
+      )
+
+      executor = described_class.new(
+        handler_registry: registry,
+        llm_provider: llm,
+        on_step_done: ->(**) { :early_stop }
+      )
+      result = executor.run(workflow: workflow)
+      expect(result).to be_success
+      run = result.value!
+      expect(run.step_run("prep")).to be_done
+      expect(run.step_run("extra")).to be_skipped
+      expect(run.step_run("cleanup")).to be_done
+      expect(run.completed?).to be(true)
+    end
   end
 end

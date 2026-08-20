@@ -62,7 +62,7 @@ Identique pour missions BMAD (`reviewer_critique` → `developer_impl`).
 | 7.2 | Dispatch fibers | Async Reactor when parallel runnable steps |
 | 7.3 | Critique loop | Reject → dev retry max N (config) |
 | 7.4 | Budget inheritance | Task stops if mission budget exhausted (stub) |
-| 7.5 | Early stop | YAML threshold on eval score (EPIC-09) — P1+ |
+| 7.5 | Early stop | YAML threshold on eval score — [EPIC-22](EPIC-22-early-stop-compress.md) |
 | 7.6 | Escalate | After N failures → mission failed + checkpoint |
 
 ## CLI
@@ -87,12 +87,13 @@ atlas mission resume CHECKPOINT_ID --workflow examples/workflows/code_issue.yml
 - [x] Budget tracker stub
 - [x] Budget exceeded spec stops cleanly (BudgetGuard + `BudgetExceededError`)
 - [x] Human step wait/resume via `waiting_human` + `atlas mission approve`
+- [x] Early stop eval score (story 7.5) — [EPIC-22](EPIC-22-early-stop-compress.md)
 
 ## Livré vs Restant
 
-**Livré** : `RunWorkflow` / `RunMission`, RoleToolRegistry, critique `on_reject`, BudgetTracker, BudgetGuard, checkpoint CLI, dispatch fibers, step `human` persisté, `atlas mission approve`.
+**Livré** : `RunWorkflow` / `RunMission`, RoleToolRegistry, critique `on_reject`, BudgetTracker, BudgetGuard, checkpoint CLI, dispatch fibers, step `human` persisté, `atlas mission approve`, early-stop YAML `min_score`.
 
-**Restant** : early_stop eval score (story 7.5, P1+) ; Swarm lite → [EPIC-20](EPIC-20-swarm-lite-webview.md). Swarm multi-hôtes toujours hors scope.
+**Restant** : Swarm multi-hôtes (hors scope) — [index](README.md#reste-à-faire).
 
 ## Hors scope
 

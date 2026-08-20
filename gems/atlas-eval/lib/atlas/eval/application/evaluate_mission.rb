@@ -33,6 +33,10 @@ module Atlas
         )
       end
 
+      def self.progress_score(artifacts: {})
+        new.send(:progress_score_from, artifacts)
+      end
+
       private
 
       def heuristic_scores(mission:, budget:, artifacts:)
@@ -40,7 +44,7 @@ module Atlas
         total = [mission.step_runs.size, 1].max
         completeness = completed.to_f / total
 
-        content = artifacts.values.join(" ").downcase
+        content = flatten_artifacts(artifacts)
         tests = content.include?("test") || content.include?("spec") ? 0.85 : 0.4
         docs = content.include?("doc") || content.include?("readme") ? 0.8 : 0.45
         cost = budget_remaining_score(budget)
@@ -91,6 +95,27 @@ module Atlas
             root_cause: candidate[:draft],
             metadata: { axis: candidate[:axis], score: candidate[:score] }
           )
+        end
+      end
+
+      def progress_score_from(artifacts)
+        content = flatten_artifacts(artifacts)
+        tests = content.include?("test") || content.include?("spec") ? 0.85 : 0.4
+        docs = content.include?("doc") || content.include?("readme") ? 0.8 : 0.45
+        quality = content.length > 10 ? 0.75 : 0.35
+        cost = 0.7
+        ((tests + docs + quality + cost) / 4.0).round(3)
+      end
+
+      def flatten_artifacts(artifacts)
+        flatten_values(artifacts).join(" ").downcase
+      end
+
+      def flatten_values(obj)
+        case obj
+        when Hash then obj.values.flat_map { |value| flatten_values(value) }
+        when Array then obj.flat_map { |value| flatten_values(value) }
+        else [obj.to_s]
         end
       end
     end

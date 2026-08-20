@@ -14,6 +14,9 @@ module Atlas
           optional(:workflows).array(:string)
           optional(:success_metrics).array(:string)
           optional(:role_profiles).maybe(:string)
+          optional(:early_stop).hash do
+            optional(:min_score)
+          end
         end
       end
 
@@ -37,7 +40,8 @@ module Atlas
             roles: attrs[:roles] || [],
             workflows: attrs[:workflows] || [],
             success_metrics: attrs[:success_metrics] || [],
-            role_profiles_dir: attrs[:role_profiles]
+            role_profiles_dir: attrs[:role_profiles],
+            early_stop_min_score: attrs.dig(:early_stop, :min_score)
           )
         )
       end

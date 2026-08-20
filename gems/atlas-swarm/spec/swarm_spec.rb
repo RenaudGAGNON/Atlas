@@ -93,4 +93,30 @@ RSpec.describe Atlas::Swarm do
     expect(result).to be_failure
     expect(result.failure.code).to eq(:role_mismatch)
   end
+
+  it "rejects a claim from an agent whose heartbeat has expired" do
+    agent = registry.register(role: "developer", team: "dev", id: "agent-stale")
+    db[:swarm_agents].where(id: agent.id).update(last_heartbeat: Time.now - (24 * 3600))
+    offer_step.call(mission_id: "m-ttl", step_id: "implement", role: "developer")
+
+    result = claim_step.call(agent_id: agent.id, mission_id: "m-ttl", step_id: "implement")
+    expect(result).to be_failure
+    expect(result.failure.code).to eq(:heartbeat_expired)
+  end
+
+  it "marks expired agents as stale in swarm status" do
+    live = registry.register(role: "architect", team: "dev", id: "agent-live")
+    stale = registry.register(role: "developer", team: "dev", id: "agent-expired")
+    db[:swarm_agents].where(id: stale.id).update(last_heartbeat: Time.now - (24 * 3600))
+
+    status = described_class::SwarmStatus.new(db, bus: bus).call
+    agents = status[:agents].to_h { |row| [row[:id], row] }
+    expect(status[:multi_host]).to eq(false)
+    expect(status[:discovery]).to eq(false)
+    expect(status[:heartbeat_ttl]).to eq(Atlas::Swarm::AgentInstance.heartbeat_ttl)
+    expect(agents[live.id][:stale]).to be(false)
+    expect(agents[live.id][:freshness]).to eq("live")
+    expect(agents[stale.id][:stale]).to be(true)
+    expect(agents[stale.id][:freshness]).to eq("stale")
+  end
 end

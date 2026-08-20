@@ -30,7 +30,7 @@ Remplacer le stub `codegraph.index` par un indexeur Ruby réel, et héberger des
 - Tools découverts enregistrés dans `ToolRegistry` avec capability `mcp:external`.
 - Surfaces Atlas : tools `mcp.resource` et `mcp.prompt`.
 - `inject_prompts: true` (défaut) : le texte `prompts/get` est injecté dans le system prompt des steps `agent` (Supervisor).
-- Isolation : subprocess only (stdio) ou HTTP JSON-RPC.
+- Isolation : subprocess only (stdio) ou HTTP JSON-RPC (`transport: http` + `url:` — [EPIC-21](EPIC-21-hardening.md)).
 - Auth optionnelle : `auth: { type: bearer, token_env: MCP_TOKEN }` → header `Authorization`. Les serveurs OAuth interactifs sont rejetés (`:MCP_OAUTH_UNSUPPORTED`).
 - CLI : `atlas mcp list`.
 
@@ -75,9 +75,9 @@ Remplacer le stub `codegraph.index` par un indexeur Ruby réel, et héberger des
 
 ## Livré vs Restant
 
-**Livré** : indexeur Ripper, query par nom, plugin gem, host MCP stdio (tools + resources + prompts), capability `mcp:external`, CLI `mcp list`, injection prompts, bearer optionnel, rejet OAuth interactif.
+**Livré** : indexeur Ripper, query par nom, plugin gem, host MCP stdio **et HTTP JSON-RPC** (`transport: http`, tools + resources + prompts), capability `mcp:external`, CLI `mcp list`, injection prompts, bearer optionnel, rejet OAuth interactif.
 
-**Restant** : dance OAuth interactive (authorization server), indexeurs polyglottes.
+**Restant** : dance OAuth interactive, indexeurs polyglottes — P3, [index](README.md#reste-à-faire).
 
 ## Références
 

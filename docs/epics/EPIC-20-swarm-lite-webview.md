@@ -36,6 +36,8 @@ Gem `atlas-swarm` (acyclique : domain gems **n'importent pas** swarm ; CLI et su
 - L'objet Response expose `kind == :web_view`.
 - Admin : `GET /missions/:id/view` rend blackboard + table des steps (HTML), via `Atlas::Admin::MissionView` + le helper `web_view`.
 
+Heartbeat TTL (agents stale, claim refusé) : [EPIC-21](EPIC-21-hardening.md). Toujours **same-host / shared DB**.
+
 ## Hors scope (toujours)
 
 - **Pas** de discovery réseau, **pas** de registry flotte multi-hôtes, **pas** de clone swarmclaw.

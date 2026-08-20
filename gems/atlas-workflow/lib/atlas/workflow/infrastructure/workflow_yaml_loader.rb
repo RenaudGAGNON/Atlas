@@ -13,6 +13,9 @@ module Atlas
           required(:team).filled(:string)
           optional(:inputs).hash
           optional(:trigger).filled(:string)
+          optional(:early_stop).hash do
+            optional(:min_score)
+          end
           required(:steps).array(:hash) do
             required(:id).filled(:string)
             required(:type).filled(:string)
@@ -58,7 +61,8 @@ module Atlas
           id: wf[:id],
           team: wf[:team],
           inputs_schema: wf[:inputs] || {},
-          steps: wf[:steps].map { |step| normalize_step(step) }
+          steps: wf[:steps].map { |step| normalize_step(step) },
+          early_stop_min_score: wf.dig(:early_stop, :min_score)
         )
 
         dag_result = DagValidator.validate!(definition.steps)

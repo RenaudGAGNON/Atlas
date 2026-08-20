@@ -37,7 +37,7 @@ module Atlas
         @on_failure = normalize_edge(on_failure)
         @on_reject = normalize_on_reject(on_reject)
         @when_expr = binding.local_variable_get(:when)
-        @always = !always.nil?
+        @always = always == true
         @prompt = prompt&.to_s
         @arms = Array(arms).map(&:to_s)
         @wait = wait&.to_s

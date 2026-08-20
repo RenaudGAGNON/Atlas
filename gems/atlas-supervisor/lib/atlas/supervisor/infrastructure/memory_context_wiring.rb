@@ -9,7 +9,9 @@ module Atlas
         Atlas::Memory::MemoryProviderFactory.build(db)
       end
 
-      def context_builder(memory_store:, blackboard_store: nil, mission: nil, db: nil, system_prompt: nil)
+      def context_builder(
+        memory_store:, blackboard_store: nil, mission: nil, db: nil, system_prompt: nil, llm_provider: nil
+      )
         scope = project_scope(mission)
         project_id = scope.split(":", 2).last
 
@@ -44,8 +46,27 @@ module Atlas
           decisions_recall: decisions_recall,
           blackboard_snapshot: blackboard,
           mission_summary: mission_summary,
-          system_prompt: system_prompt
+          system_prompt: system_prompt,
+          summarizer: slot_summarizer(llm_provider: llm_provider)
         )
+      end
+
+      def slot_summarizer(llm_provider: nil)
+        return nil unless llm_provider
+        return nil unless Atlas::Context::LlmSlotSummarizer.enabled?
+
+        model = summarize_model
+        Atlas::Context::LlmSlotSummarizer.new(
+          complete: lambda { |messages:, model:|
+            llm_provider.complete(messages: messages, model: model)
+          },
+          model: model
+        )
+      end
+
+      def summarize_model
+        spec = Atlas::Router::ResolveModel.new.call(task: { task_type: "summarize" })
+        spec.success? ? spec.value!.model : "openai/gpt-4o-mini"
       end
 
       def project_scope(mission)

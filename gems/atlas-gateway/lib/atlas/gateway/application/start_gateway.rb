@@ -9,16 +9,21 @@ module Atlas
         adapter:,
         handle_message:,
         handle_slash_command:,
-        handle_mission_notify: nil
+        handle_mission_notify: nil,
+        slash_registrar: nil,
+        mission_status_bus: nil
       )
         @adapter = adapter
         @handle_message = handle_message
         @handle_slash_command = handle_slash_command
         @handle_mission_notify = handle_mission_notify
+        @slash_registrar = slash_registrar
+        @mission_status_bus = mission_status_bus
         @running = false
       end
 
       def call
+        register_slash_commands
         @running = true
         @adapter.start
         start_mission_status_listener
@@ -117,13 +122,32 @@ module Atlas
         }
       end
 
+      def register_slash_commands
+        return unless @slash_registrar
+
+        result = @slash_registrar.call
+        if result.failure?
+          warn "Discord slash command registration failed: #{result.failure.message}"
+          return
+        end
+
+        payload = result.value! || {}
+        return if payload[:skipped]
+
+        names = Array(payload[:names])
+        warn "Discord slash commands registered: #{names.join(', ')}" unless names.empty?
+      rescue StandardError => e
+        warn "Discord slash command registration failed: #{e.message}"
+      end
+
       def start_mission_status_listener
         channel_id = ENV["DISCORD_NOTIFY_CHANNEL"]
         return if channel_id.to_s.empty?
-        return if ENV["REDIS_URL"].to_s.empty?
 
-        @mission_status_bus = MissionStatusBus.new
-        @mission_status_bus.subscribe do |payload|
+        bus = mission_status_bus
+        return unless bus
+
+        bus.subscribe do |payload|
           notify_mission(
             channel_id: payload[:channel_id] || channel_id,
             mission_id: payload[:mission_id],
@@ -131,6 +155,13 @@ module Atlas
             summary: payload[:summary]
           )
         end
+      end
+
+      def mission_status_bus
+        return @mission_status_bus if @mission_status_bus
+        return if ENV["REDIS_URL"].to_s.empty?
+
+        @mission_status_bus = MissionStatusBus.new
       end
 
       def schedule(&block)

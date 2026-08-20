@@ -24,7 +24,8 @@ module Atlas
         blackboard_snapshot: nil,
         mission_summary: nil,
         system_prompt: nil,
-        slots: DEFAULT_SLOTS
+        slots: DEFAULT_SLOTS,
+        summarizer: nil
       )
         @token_counter = token_counter
         @recall_memory = recall_memory || ->(query:, limit:) { [] }
@@ -33,12 +34,13 @@ module Atlas
         @mission_summary = mission_summary || -> { "" }
         @system_prompt = system_prompt
         @slots = slots
+        @summarizer = summarizer
       end
 
       def call(window: DEFAULT_WINDOW, system_role: nil, conversation: nil, memory_query: nil)
         reserve_tokens = (window * RESERVE_RATIO).floor
         slot_objects = @slots.map do |name, cfg|
-          Slot.new(name: name, budget: cfg[:budget], policy: cfg[:policy])
+          Slot.new(name: name, budget: cfg[:budget], policy: cfg[:policy], summarizer: @summarizer)
         end
 
         pack_slot!(slot_objects, :system, system_content(system_role), tier: :system)

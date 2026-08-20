@@ -78,7 +78,7 @@ messages = plan.to_messages
 ## Summarize strategy (P0)
 
 - Truncate + ellipsis for tool results > slot
-- LLM summarize → **hors scope P0** ; heuristic only
+- LLM summarize → **P3 opt-in** — [EPIC-24](EPIC-24-llm-summarize.md) ; défaut heuristique
 
 ## Definition of Done
 
@@ -89,10 +89,10 @@ messages = plan.to_messages
 ## Hors scope
 
 - Codegraph slot (grep/read_file placeholder)
-- LLM-based summarization mid-pack
+- LLM-based summarization mid-pack → [EPIC-24](EPIC-24-llm-summarize.md)
 - Per-model dynamic slot weights (P1)
 
 ## Références
 
 - [EPIC-01 Runtime](EPIC-01-runtime.md)
-- [EPIC-06 CLI](EPIC-06-cli.md) — `/usage` affiche budget plan
+- [EPIC-06 CLI](EPIC-06-cli.md) — `/usage` affiche le plan ; `/compress` re-pack (EPIC-22)

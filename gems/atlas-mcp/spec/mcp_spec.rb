@@ -4,6 +4,7 @@ require "spec_helper"
 require "atlas/mcp"
 require "tmpdir"
 require "yaml"
+require_relative "support/mock_mcp_http_server"
 
 RSpec.describe Atlas::Mcp::Host do
   let(:server_script) { File.expand_path("support/mock_mcp_server.rb", __dir__) }
@@ -113,6 +114,37 @@ RSpec.describe Atlas::Mcp::Host do
     host&.close
     ENV.delete("MOCK_MCP_BEARER")
     ENV.delete("MCP_TOKEN")
+  end
+
+  it "discovers tools over HTTP JSON-RPC with a bearer token" do
+    ENV["MCP_HTTP_TOKEN"] = "http-secret"
+    server = Atlas::Mcp::SpecSupport::MockHttpServer.new(bearer: "http-secret")
+    File.write(config_path, {
+      "servers" => [
+        {
+          "name" => "mock-http",
+          "transport" => "http",
+          "url" => server.url,
+          "auth" => { "type" => "bearer", "token_env" => "MCP_HTTP_TOKEN" }
+        }
+      ]
+    }.to_yaml)
+
+    host = described_class.new(config_path: config_path)
+    listing = host.list
+    expect(listing.first[:error]).to be_nil
+    expect(listing.first[:tools]).to include("echo_http")
+    expect(server.requests.map { |req| req[:authorization] }).to include("Bearer http-secret")
+
+    registry = Atlas::Tools::Registry.new(granted_capabilities: ["mcp:external"])
+    host.register_into(registry)
+    response = registry.dispatch("echo_http", arguments: { message: "hi" })
+    expect(response.text_content).to eq("http:hi")
+    expect(response.code).to eq(:SUCCESS)
+  ensure
+    host&.close
+    server&.shutdown
+    ENV.delete("MCP_HTTP_TOKEN")
   end
 
   it "rejects MCP servers that require an OAuth interactive dance" do
