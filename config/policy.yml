@@ -1,0 +1,35 @@
+# frozen_string_literal: true
+
+# Atlas policy-as-code — propose → evaluate → enforce (fail-closed default on gateway/cron).
+
+default_decision: require_approval
+
+surfaces:
+  cli:
+    default: allow
+  workflow:
+    default: allow
+  gateway:
+    default: require_approval
+  cron:
+    default: deny
+  mcp:
+    default: allow
+
+capabilities:
+  shell:exec:
+    untrusted: require_approval
+    trusted: allow
+  fs:write:
+    outside_cwd: require_approval
+  net:https:
+    gateway: require_approval
+
+actions:
+  context_file.load:
+    default: require_approval
+
+# EPIC-44 — force sequential ExecuteTools when any call uses these caps
+parallel_tools:
+  deny_capabilities:
+    - shell:exec

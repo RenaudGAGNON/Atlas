@@ -29,6 +29,17 @@ module Atlas
         ensure
           host&.close
         end
+
+        desc "serve", "Expose Atlas tools as MCP server over stdio"
+        option :whitelist, type: :array, default: %w[read_file grep memory echo todo skill],
+                          desc: "Tools to expose"
+        def serve
+          require "atlas/mcp"
+
+          registry = Atlas::Tools::Boot.default_registry
+          server = Atlas::Mcp::StdioServer.new(registry: registry, whitelist: options[:whitelist])
+          server.run
+        end
       end
     end
   end

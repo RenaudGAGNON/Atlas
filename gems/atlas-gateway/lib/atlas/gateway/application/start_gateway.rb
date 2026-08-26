@@ -80,15 +80,17 @@ module Atlas
       def dispatch(event)
         case event.type
         when "message_received"
+          warn "[atlas-gateway] DM/message from #{event.payload[:user_id]}: #{event.payload[:content].to_s[0, 80]}"
           schedule { @handle_message.call(**message_args(event)) }
         when "slash_command"
+          warn "[atlas-gateway] slash /#{event.payload[:command]} from #{event.payload[:user_id]}"
           schedule { @handle_slash_command.call(**slash_args(event)) }
         when "worker_exit"
-          warn "Discord worker exited — subprocess bridge will respawn if configured"
+          warn "[atlas-gateway] channel worker exited — bridge will respawn if configured"
         when "ready"
-          warn "Discord gateway ready"
+          warn "[atlas-gateway] channel ready"
         when "worker_error"
-          warn "Discord worker error: #{event.payload[:message]}"
+          warn "[atlas-gateway] channel worker error: #{event.payload[:message]}"
         when "mission_notify"
           schedule { notify_mission(**mission_notify_args(event)) }
         end
@@ -127,7 +129,7 @@ module Atlas
 
         result = @slash_registrar.call
         if result.failure?
-          warn "Discord slash command registration failed: #{result.failure.message}"
+          warn "[atlas-gateway] slash command registration failed: #{result.failure.message}"
           return
         end
 
@@ -135,9 +137,9 @@ module Atlas
         return if payload[:skipped]
 
         names = Array(payload[:names])
-        warn "Discord slash commands registered: #{names.join(', ')}" unless names.empty?
+        warn "[atlas-gateway] slash commands registered: #{names.join(', ')}" unless names.empty?
       rescue StandardError => e
-        warn "Discord slash command registration failed: #{e.message}"
+        warn "[atlas-gateway] slash command registration failed: #{e.message}"
       end
 
       def start_mission_status_listener

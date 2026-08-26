@@ -40,4 +40,6 @@ end
 
 require_relative "runtime/domain/events/base"
 require_relative "runtime/domain/events/state_transitioned"
+require_relative "runtime/domain/events/span_recorded"
+require_relative "runtime/domain/events/session_log_recorded"
 require_relative "runtime/fsm"

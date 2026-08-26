@@ -36,11 +36,10 @@ RSpec.describe Atlas::Team::TeamRegistry do
   end
 
   describe "#role_profile" do
-    it "loads reviewer role with write_file forbidden" do
-      profile = registry.role_profile("reviewer").value!
-      expect(profile.tool_allowed?("read_file")).to be(true)
-      expect(profile.tool_allowed?("write_file")).to be(false)
-      expect(profile.granted_capabilities).not_to include("fs:write")
+    it "loads architect as orchestrator with sibling delegates" do
+      profile = registry.role_profile("architect").value!
+      expect(profile.orchestrator?).to be(true)
+      expect(profile.delegates_to).to include("developer", "reviewer")
     end
   end
 

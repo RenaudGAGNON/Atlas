@@ -1,4 +1,6 @@
 role: developer
+delegates_to:
+  - reviewer
 toolset:
   - read_file
   - write_file
@@ -8,5 +10,6 @@ toolset:
   - memory
   - echo
   - todo
+  - invoke_subagent
 forbidden: []
 system_prompt_template: roles/developer.md

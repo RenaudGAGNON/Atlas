@@ -7,7 +7,7 @@ module Atlas
     class MockProvider
       include Atlas::Ports::LlmProvider
 
-      Response = Data.define(:content, :tool_calls, :request_id, :stream_deltas)
+      Response = Data.define(:content, :tool_calls, :request_id, :stream_deltas, :usage)
 
       attr_accessor :responses, :cancelled_requests, :delta_sleep, :on_first_delta
 
@@ -17,7 +17,8 @@ module Atlas
           content: "mock assistant reply",
           tool_calls: [],
           request_id: nil,
-          stream_deltas: nil
+          stream_deltas: nil,
+          usage: nil
         )
         @cancelled_requests = []
         @active = {}
@@ -97,10 +98,11 @@ module Atlas
             content: response[:content].to_s,
             tool_calls: Array(response[:tool_calls]),
             request_id: response[:request_id] || request_id,
-            stream_deltas: response[:stream_deltas]
+            stream_deltas: response[:stream_deltas],
+            usage: response[:usage] || response["usage"]
           )
         else
-          Response.new(content: response.to_s, tool_calls: [], request_id: request_id, stream_deltas: nil)
+          Response.new(content: response.to_s, tool_calls: [], request_id: request_id, stream_deltas: nil, usage: nil)
         end
       end
 
@@ -140,11 +142,13 @@ module Atlas
       end
 
       def build_return(response, request_id)
-        {
+        out = {
           content: response.content,
           tool_calls: response.tool_calls,
           request_id: request_id
         }
+        out[:usage] = response.usage if response.usage
+        out
       end
     end
   end

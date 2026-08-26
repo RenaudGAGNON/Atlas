@@ -24,6 +24,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "atlas-memory", "~> 0.1"
   spec.add_dependency "atlas-mcp", "~> 0.1"
   spec.add_dependency "atlas-mission", "~> 0.1"
+  spec.add_dependency "atlas-plugins", "~> 0.1"
   spec.add_dependency "atlas-ports", "~> 0.1"
   spec.add_dependency "atlas-router", "~> 0.1"
   spec.add_dependency "atlas-runtime", "~> 0.1"

@@ -14,6 +14,9 @@ require "atlas/team"
 require "atlas/router"
 require "atlas/eval"
 require "atlas/swarm"
+require "atlas/plugins"
+
+require_relative "boot"
 
 module Atlas
   module Supervisor

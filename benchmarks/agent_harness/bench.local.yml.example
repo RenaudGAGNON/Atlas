@@ -1,0 +1,3 @@
+# Copier en bench.local.yml (gitignored) ou laisser le TUI le créer.
+# Chemin vers le checkout sierra-research/tau2-bench (uv sync).
+tau2_root: ~/src/tau2-bench

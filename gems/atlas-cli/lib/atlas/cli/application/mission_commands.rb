@@ -79,8 +79,8 @@ module Atlas
           profile = options[:profile] || Profile.name
           ENV["ATLAS_PROFILE"] = profile
           db = Database.connect(profile: profile)
-
-          supervisor = Atlas::Supervisor::RunMission.new(db, on_complete: notify_proc)
+          queue = Atlas::Supervisor::MissionQueue.new(db)
+          supervisor = Atlas::Supervisor::RunMission.new(db, on_complete: notify_proc, mission_queue: queue)
           result = if options[:file]
                      supervisor.call(mission_path: options[:file], mission_id: mission_id)
                    else
@@ -282,13 +282,15 @@ module Atlas
           end
 
           llm = build_llm_provider
+          queue = Atlas::Supervisor::MissionQueue.new(db)
 
           result = Atlas::Supervisor::RunWorkflow.new(db, on_complete: notify_proc).call(
             workflow_path: file,
             inputs: inputs,
             team_id: team_id,
             checkpoint: options[:checkpoint],
-            llm_provider: llm
+            llm_provider: llm,
+            mission_queue: queue
           )
           abort(result.failure.message) if result.failure?
 

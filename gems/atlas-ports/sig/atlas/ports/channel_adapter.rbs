@@ -1,0 +1,8 @@
+module Atlas::Ports::ChannelAdapter
+  def start: () -> void
+  def stop: () -> void
+  def read_event: (?timeout: Float | Integer | nil) -> untyped
+  def send_message: (channel_id: String, content: String, ?message_id: String | nil) -> String
+  def reply: (channel_id: String, content: String, ?reference_message_id: String | nil) -> untyped
+  def edit_message: (channel_id: String, message_id: String, content: String) -> untyped
+end

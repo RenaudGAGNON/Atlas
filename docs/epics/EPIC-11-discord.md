@@ -86,18 +86,13 @@ Variables : `DISCORD_BOT_TOKEN`, `DISCORD_APPLICATION_ID` (jamais committer).
 
 ## Manual test checklist (requires `DISCORD_BOT_TOKEN` — never CI)
 
-Checklist live complète (intents, pairing, `/stop`, mission notify) : [EPIC-21](EPIC-21-hardening.md).
+Runbook live (preflight, intents, pairing in-memory, `/stop`, mission notify) : [EPIC-21](EPIC-21-hardening.md).
 
-1. Create a bot at https://discord.com/developers/applications — enable **Message Content Intent** and Direct Messages. Invite with `bot` + `applications.commands`.
-2. Copy `config/gateway/discord.yml` and add your Discord user ID to `allowed_users` (or use pairing).
-3. Export credentials (never commit): `DISCORD_BOT_TOKEN`, `DISCORD_APPLICATION_ID`.
-4. Optional notify: `REDIS_URL` + `DISCORD_NOTIFY_CHANNEL`.
-5. Run `bundle exec ruby exe/atlas gateway setup` and verify template output.
-6. Run `bundle exec ruby exe/atlas gateway start` — expect slash registration (if APPLICATION_ID) then `Discord gateway ready`.
-7. Send a DM — expect Atlas reply (mock provider in dev). Unknown user → pairing instructions only.
-8. Run `/new`, `/model`, `/usage`, `/stop` (interrupts the active turn).
-9. With gateway + Redis: run a workflow → mission status posted on the notify channel.
-10. Kill worker subprocess — gateway should respawn (see logs). CI stays green without a token.
+```bash
+# Token from .env or export — never commit, never print
+RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas gateway preflight
+RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas gateway start
+```
 
 ## Implementation status
 

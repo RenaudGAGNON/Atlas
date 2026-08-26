@@ -5,12 +5,13 @@ require "json"
 module Atlas
   module Runtime
     class SseToolCallParser
-      attr_reader :request_id
+      attr_reader :request_id, :usage
 
       def initialize
         @request_id = nil
         @content_parts = []
         @tool_calls = {}
+        @usage = nil
       end
 
       def feed(chunk)
@@ -46,6 +47,7 @@ module Atlas
 
       def parse_hash_chunk(chunk)
         @request_id ||= chunk[:request_id] || chunk.dig(:meta, :request_id)
+        capture_usage!(chunk)
 
         if chunk[:type] == :content
           @content_parts << chunk[:text].to_s
@@ -58,6 +60,13 @@ module Atlas
 
         merge_content_delta(delta)
         merge_tool_call_deltas(delta[:tool_calls] || [])
+      end
+
+      def capture_usage!(chunk)
+        raw = chunk[:usage] || chunk["usage"]
+        return unless raw.is_a?(Hash)
+
+        @usage = raw
       end
 
       def extract_delta(chunk, choices)

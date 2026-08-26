@@ -18,21 +18,44 @@ module Atlas
 
       THREAD_KEY = :atlas_tool_execution_context
 
+      attr_reader :shell_approval, :policy_gate, :capability_context, :hook_runner, :guardrails
+
       def initialize(
         granted_capabilities: Capabilities::ALL,
-        shell_approval: ShellApproval::AutoApprove.new,
-        write_approval: nil
+        shell_approval: nil,
+        write_approval: nil,
+        policy_gate: nil,
+        capability_context: nil,
+        hook_runner: nil,
+        guardrails: nil
       )
         @tools = {}
         @granted = granted_capabilities.to_set(&:to_s)
-        @shell_approval = shell_approval
-        @write_approval = write_approval || shell_approval
+        @shell_approval = shell_approval || default_shell_approval
+        @write_approval = write_approval || @shell_approval
+        @policy_gate = policy_gate || PolicyGate.new
+        @capability_context = capability_context || CapabilityContext.cli
+        @hook_runner = hook_runner || NoopHookRunner.new
+        @guardrails = guardrails || ParametricGuardrails.new
+      end
+
+      def granted_capabilities
+        @granted
       end
 
       def register(name, definition)
         key = name.to_s
         @tools[key] = definition.is_a?(Definition) ? definition : Definition.build(name, &definition)
         self
+      end
+
+      def unregister(name)
+        @tools.delete(name.to_s)
+        self
+      end
+
+      def definition_for(name)
+        @tools[name.to_s]
       end
 
       def fetch(name)
@@ -55,40 +78,24 @@ module Atlas
       end
 
       def dispatch(name, arguments: {})
-        definition = @tools[name.to_s]
-        return Atlas::Response.denied("unknown tool: #{name}") unless definition
+        DispatchPipeline.new(
+          tools: @tools,
+          granted: @granted,
+          policy_gate: @policy_gate,
+          capability_context: @capability_context,
+          shell_approval: @shell_approval,
+          hook_runner: @hook_runner,
+          guardrails: @guardrails,
+          current_context: current_context
+        ).call(name, arguments)
+      end
 
-        missing = definition.capabilities - @granted.to_a
-        if missing.any?
-          return Atlas::Response.build do |r|
-            r.text "Missing capabilities: #{missing.join(', ')}"
-            r.code Atlas::Response::Codes::TOOL_DENIED, details: { missing: missing }
-          end
-        end
-
-        validation = definition.schema.call(normalize_arguments(arguments))
-        unless validation.success?
-          return Atlas::Response.validation_failed(
-            "Invalid arguments",
-            details: validation.errors.to_h
-          )
-        end
-
-        base = current_context
-        ctx = ExecutionContext.new(
-          cwd: base.cwd,
-          memory_store: base.memory_store,
-          todos: base.todos,
-          shell_approval: @shell_approval
-        )
-        kwargs = validation.to_h
-        kwargs[:ctx] = ctx
-        definition.executor.call(**kwargs)
-      rescue StandardError => e
-        Atlas::Response.build do |r|
-          r.text e.message
-          r.code Atlas::Response::Codes::PARTIAL, details: { error_class: e.class.name }
-        end
+      def with_capability_context(context)
+        previous = @capability_context
+        @capability_context = context
+        yield
+      ensure
+        @capability_context = previous
       end
 
       def with_context(context)
@@ -104,10 +111,12 @@ module Atlas
 
       private
 
-      def normalize_arguments(arguments)
-        return arguments if arguments.is_a?(Hash)
+      def default_shell_approval
+        return ShellApproval::AutoApprove.new if ENV["ATLAS_AUTO_APPROVE"] == "1"
+        return ShellApproval::AutoApprove.new if Atlas::Runtime::ProviderFactory.dev_mock?
+        return ShellApproval::AutoApprove.new if ENV["RACK_ENV"] == "test"
 
-        {}
+        ShellApproval::DenyAll.new
       end
     end
   end

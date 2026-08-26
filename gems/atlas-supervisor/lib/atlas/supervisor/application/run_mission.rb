@@ -15,7 +15,8 @@ module Atlas
         mission_repo: nil,
         blackboard_store: nil,
         start_mission: nil,
-        on_complete: nil
+        on_complete: nil,
+        mission_queue: nil
       )
         @db = db
         @team_registry = team_registry || Atlas::Team::TeamRegistry.new
@@ -24,17 +25,42 @@ module Atlas
         @start_mission = start_mission || Atlas::Mission::StartMission.new(db, mission_repo: @mission_repo)
         @reject_counts = Hash.new(0)
         @on_complete = on_complete
+        @mission_queue = mission_queue
       end
 
       def call(mission_id: nil, mission_path: nil, llm_provider: nil, continue: false)
+        runner = lambda do
+          execute(mission_id: mission_id, mission_path: mission_path, llm_provider: llm_provider, continue: continue)
+        end
+
+        if @mission_queue
+          @mission_queue.enqueue(kind: "mission", payload: { mission_id: mission_id, mission_path: mission_path }, &runner)
+        else
+          runner.call
+        end
+      end
+
+      def execute(mission_id: nil, mission_path: nil, llm_provider: nil, continue: false)
         mission_result = load_mission(mission_id: mission_id, mission_path: mission_path, continue: continue)
         return mission_result if mission_result.failure?
 
         mission = mission_result.value!
-        provider = llm_provider || build_mock_provider(mission)
-        budget = BudgetTracker.new(
-          mission_budget: mission.constraints["budget_tokens"] || mission.constraints[:budget_tokens]
+        provider = llm_provider || Atlas::Runtime::ProviderFactory.build
+        router = Atlas::Router::ResolveModel.new
+        provider = wrap_provider(provider, router)
+        budget = build_budget(mission, router)
+        memory_store = MemoryContextWiring.memory_store(@db)
+        context_builder = MemoryContextWiring.context_builder(
+          memory_store: memory_store,
+          blackboard_store: @blackboard,
+          mission: mission,
+          db: @db,
+          llm_provider: provider
         )
+        base_registry = Atlas::Tools::Boot.default_registry
+        role_tools = RoleToolRegistry.new(base_registry: base_registry, team_registry: @team_registry)
+        event_store = Atlas::Runtime::SequelEventStore.new(@db) if @db.table_exists?(:runtime_events)
+        budget_guard = Atlas::Router::BudgetGuard.new(config: router.budget_config)
 
         loop do
           if budget.exhausted?
@@ -45,7 +71,12 @@ module Atlas
           break if runnable.empty?
 
           StepDispatcher.dispatch(runnable) do |step|
-            execute_step(mission, step, provider, budget)
+            execute_step(
+              mission, step, provider, router, budget, role_tools,
+              context_builder: context_builder,
+              event_store: event_store,
+              budget_guard: budget_guard
+            )
           end
 
           @mission_repo.save!(mission)
@@ -58,6 +89,25 @@ module Atlas
       end
 
       private
+
+      def build_budget(mission, router)
+        limits = Atlas::Types::BudgetLimits.from_config(router.budget_config)
+        BudgetTracker.new(
+          mission_budget: mission.constraints["budget_tokens"] || mission.constraints[:budget_tokens],
+          limits: limits
+        )
+      end
+
+      def wrap_provider(provider, router)
+        fallbacks = router.fallback_chain.filter_map do |model|
+          next if model.to_s.strip.empty?
+
+          Atlas::Runtime::ProviderFactory.build_for_model(model)
+        end
+        return provider if fallbacks.empty?
+
+        Atlas::Router::FallbackChain.new(primary: provider, fallbacks: fallbacks)
+      end
 
       def load_mission(mission_id:, mission_path:, continue:)
         if continue && mission_id
@@ -97,21 +147,43 @@ module Atlas
         true
       end
 
-      def execute_step(mission, step, provider, budget)
+      def execute_step(mission, step, provider, router, budget, role_tools, context_builder:, event_store:, budget_guard:)
         role = step.payload["role"] || step.payload[:role]
         step.advance!
-        budget.record_tokens(DEFAULT_TOKEN_ESTIMATE)
+        budget.record(tokens: DEFAULT_TOKEN_ESTIMATE, iterations: 1)
 
-        response = provider.complete(
-          messages: [
-            { role: :system, content: "role: #{role}" },
-            { role: :user, content: mission.objective }
-          ],
-          model: "stub"
+        model_spec = router.call(task: { task_role: role }, mission: mission, budget_state: budget)
+        model = model_spec.success? ? model_spec.value!.model : "openrouter/auto"
+
+        registry = role_tools.for_role(role)
+        memory_store = MemoryContextWiring.memory_store(@db)
+        run_turn = Atlas::Runtime::RunTurn.new(
+          llm_provider: provider,
+          tool_registry: registry,
+          event_store: event_store,
+          context_builder: context_builder,
+          model: model,
+          budget_guard: budget_guard,
+          budget_state: budget
         )
-        response = response.call if response.respond_to?(:call)
 
-        agent_output = normalize_agent_output(response)
+        user_message = step.payload["prompt"] || mission.objective
+        result = registry.with_context(
+          Atlas::Tools::ExecutionContext.new(
+            memory_store: memory_store,
+            shell_approval: shell_approval_for_cli
+          )
+        ) do
+          run_turn.call(
+            session_id: mission.id,
+            user_message: user_message.to_s,
+            system_role: role
+          )
+        end
+
+        return step.fail!(error: result.failure) if result.failure?
+
+        agent_output = normalize_agent_output(result.value!)
         if rejected?(agent_output)
           handle_reject(mission, step, agent_output)
         else
@@ -122,11 +194,27 @@ module Atlas
         step.fail!(error: e.message)
       end
 
+      def shell_approval_for_cli
+        if ENV["ATLAS_AUTO_APPROVE"] == "1"
+          Atlas::Tools::ShellApproval::AutoApprove.new
+        else
+          Atlas::Tools::ShellApproval::Callback.new do |command:, context:|
+            warn "Approve shell? #{command} (y/N)"
+            $stdin.gets.to_s.strip.downcase == "y"
+          end
+        end
+      end
+
       def normalize_agent_output(response)
         case response
         when Hash
           if response.key?(:assistant_message)
-            { status: :approved, content: response[:assistant_message] }
+            content = response[:assistant_message].to_s
+            if content.match?(/\AREJECT:/i)
+              { status: :rejected, content: content }
+            else
+              { status: :approved, content: content }
+            end
           else
             response.transform_keys(&:to_sym)
           end
@@ -199,29 +287,6 @@ module Atlas
         )
       rescue StandardError
         nil
-      end
-
-      def build_mock_provider(_mission)
-        return Atlas::Runtime::ProviderFactory.build if Atlas::Runtime::ProviderFactory.openai_configured?
-        llm = Atlas::Workflow::StubLlmProvider.new
-        llm.register("architect") do
-          { status: :approved, content: "OAuth design: use PKCE flow with refresh tokens" }
-        end
-        llm.register("developer") do
-          { status: :approved, content: "OAuth implementation complete with tests" }
-        end
-
-        review_count = 0
-        llm.register("reviewer") do
-          review_count += 1
-          if review_count < 2
-            { status: :rejected, content: "Missing error handling on token refresh" }
-          else
-            { status: :approved, content: "Approved after fixes" }
-          end
-        end
-
-        llm
       end
     end
   end

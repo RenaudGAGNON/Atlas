@@ -1,6 +1,6 @@
 # Outils Atlas
 
-Les 8 outils cœur (P0, EPIC-05) sont enregistrés par `Atlas::Tools::Core.register_all`. Les handlers workflow (`git.*`, `fs.*`, `codegraph.*`) sont distincts : ce sont des steps YAML, pas des tools LLM.
+Les 9 outils cœur (`Atlas::Tools::Core.register_all`, EPIC-05 + `skill`) sont le Core LLM. Les handlers workflow (`git.*`, `fs.*`, `codegraph.*`) sont distincts : steps YAML, pas des tools LLM. Vue d’ensemble : [`docs/architecture/hexagonal.md`](architecture/hexagonal.md).
 
 ## Outils cœur
 
@@ -14,6 +14,15 @@ Les 8 outils cœur (P0, EPIC-05) sont enregistrés par `Atlas::Tools::Core.regis
 | `memory` | `memory:write`, `memory:read` | `action`, `content`, `query`, `scope` | `retain`/`write` ou `recall`/`read` via le port Memory. |
 | `echo` | — | `message` | Debug / tests ; renvoie le message. |
 | `todo` | — | `action`, `item` | Liste de tâches locale à la mission (`add` / `list` / `clear`). |
+| `skill` | `memory:read` | `name` | Charge le body d'un SKILL.md on-demand. |
+
+Outils d'orchestration (enregistrés par `Atlas::Supervisor::DelegationTools`, pas le core) :
+
+| Tool | Rôle |
+|------|------|
+| `invoke_subagent` | Spawn un rôle sibling avec contexte isolé (workdir `shared` / `worktree` / `isolated`). |
+| `route_to_role` | Transfère l'owner de session à un sibling. |
+| `escalate_to_service` | Remonte vers l'orchestrateur d'un autre service (`config/org.yml`). |
 
 Les définitions vivent chacune dans `gems/atlas-tools/lib/atlas/tools/core/<tool>.rb` (règle ≤ 150 LOC par fichier).
 
@@ -26,6 +35,17 @@ mcp:external
 ```
 
 `ToolRegistry#dispatch` vérifie les capabilities avant `execute`. Un refus produit le code `TOOL_DENIED`.
+
+## Multi-tool round (EPIC-44)
+
+Quand le LLM renvoie **plusieurs** `tool_calls` dans une même réponse :
+
+- OpenRouter / OpenAI : `parallel_tool_calls: true` dans le payload
+- `ExecuteTools` parallélise (Async::Semaphore) sauf si :
+  - `ATLAS_TOOLS_SEQUENTIAL=1` / `config/atlas.yml` `tools.sequential: true`
+  - ou `policy.yml` `parallel_tools.deny_capabilities` matche une capability du round (défaut : `shell:exec` → round séquentiel)
+- Concurrency : `ATLAS_TOOLS_CONCURRENCY` ou `config/atlas.yml` `tools.concurrency` (défaut 5)
+- Observabilité : span `tool_round` + spans `tool` enfants ; `atlas trace session` affiche `tools=N names=…`
 
 ## Handlers workflow
 

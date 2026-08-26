@@ -1,6 +1,38 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "fileutils"
+require "yaml"
+require "tmpdir"
+
+RSpec.describe Atlas::CLI::Setup do
+  it "creates .env from example and enables solo flags" do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, ".env.example"), "OPENROUTER_API_KEY=\n# ATLAS_DEV_MOCK=1\n")
+      result = described_class.new(repo_root: dir).call(solo: true)
+      env = File.read(File.join(dir, ".env"))
+      expect(result.steps.map { |s| s[:name] }).to include("env", "profile", "solo")
+      expect(env).to include("ATLAS_DEV_MOCK=1")
+      expect(env).to include("ATLAS_AUTO_APPROVE=1")
+      expect(result.next_commands).to include("atlas chat --team dev")
+    end
+  end
+
+  it "maps a discord channel onto org.yml" do
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "config"))
+      File.write(File.join(dir, ".env.example"), "X=1\n")
+      File.write(
+        File.join(dir, "config/org.yml"),
+        "org:\n  services:\n    - id: dev\n      team: dev\n      discord_channels: []\n"
+      )
+      result = described_class.new(repo_root: dir).call(discord_channel: "99", team: "dev")
+      org = YAML.safe_load_file(File.join(dir, "config/org.yml"))
+      expect(result.steps.last[:status]).to eq(:ok)
+      expect(org.dig("org", "services", 0, "discord_channels")).to include("99")
+    end
+  end
+end
 
 RSpec.describe Atlas::CLI::Doctor do
   it "returns infrastructure checks without raising" do
@@ -34,8 +66,11 @@ RSpec.describe Atlas::CLI::Commands::Validate do
 end
 
 RSpec.describe Atlas::CLI::Adapters::ThorCLI do
-  it "exposes validate as a top-level command" do
-    expect(described_class.tasks).to include("validate")
+  it "exposes setup as a top-level command" do
+    expect(described_class.tasks).to include("setup")
+    expect(described_class.tasks["setup"].options.keys.map(&:to_s)).to include(
+      "solo", "docker", "optional", "discord_channel", "team"
+    )
   end
 
   it "exposes mcp as a subcommand" do
@@ -56,6 +91,18 @@ RSpec.describe Atlas::CLI::Adapters::ThorCLI do
 
   it "exposes swarm as a subcommand" do
     expect(described_class.subcommands).to include("swarm")
+  end
+
+  it "exposes replay as a subcommand" do
+    expect(described_class.subcommands).to include("replay")
+  end
+
+  it "exposes trace as a subcommand" do
+    expect(described_class.subcommands).to include("trace")
+  end
+
+  it "exposes chat --team and --as" do
+    expect(described_class.tasks["chat"].options.keys.map(&:to_s)).to include("team", "as")
   end
 
   it "exposes validate --watch" do
@@ -88,6 +135,12 @@ RSpec.describe Atlas::CLI::Commands::Admin do
     expect(described_class.tasks).to include("start")
     expect(described_class.tasks["start"].options[:bind].default).to eq("127.0.0.1")
     expect(described_class.tasks["start"].options[:port].default).to eq(3847)
+  end
+end
+
+RSpec.describe Atlas::CLI::Commands::Gateway do
+  it "exposes setup, start, and preflight" do
+    expect(described_class.tasks).to include("setup", "start", "preflight")
   end
 end
 

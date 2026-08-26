@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>Atlas Operator</title>
+  <link rel="stylesheet" href="/assets/pico.min.css" />
+  <link rel="stylesheet" href="/assets/app.css" />
+</head>
+<body>
+  <div id="layout">
+    <aside id="nav"></aside>
+    <main id="main"></main>
+  </div>
+  <script>
+    window.AtlasAdmin = {
+      panels: {},
+      registerPanel(id, mount) { this.panels[id] = mount; }
+    };
+  </script>
+  <script src="/assets/schema_form.js"></script>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

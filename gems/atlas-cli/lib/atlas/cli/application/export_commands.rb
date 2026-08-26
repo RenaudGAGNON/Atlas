@@ -72,6 +72,30 @@ module Atlas
           )
         end
 
+        desc "session-log", "Export session log trajectory JSONL (EPIC-45)"
+        option :session, type: :string, required: true, aliases: "-s", desc: "Session ID"
+        option :source, type: :string, desc: "Optional source filter"
+        option :profile, aliases: "-p", type: :string, desc: "Profile name"
+        def session_log
+          require "atlas/eval"
+          require "atlas/runtime"
+
+          profile = options[:profile] || Profile.name
+          ENV["ATLAS_PROFILE"] = profile
+          db = Database.connect(profile: profile)
+          unless db.table_exists?(:runtime_events)
+            abort("runtime_events table missing")
+          end
+
+          store = Atlas::Runtime::SequelEventStore.new(db)
+          path = Atlas::Eval::ExportTrajectory.from_session_log(
+            session_id: options[:session],
+            event_store: store,
+            source: options[:source]
+          )
+          puts path
+        end
+
         no_commands do
           def flatten_blackboard(snapshot)
             snapshot.to_h.transform_values do |entries|

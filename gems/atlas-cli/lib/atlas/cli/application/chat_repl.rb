@@ -12,7 +12,10 @@ module Atlas
         model: "gpt-4o-mini",
         memory_store: nil,
         interrupt_registry: nil,
-        summarizer: nil
+        summarizer: nil,
+        team_id: nil,
+        role: "developer",
+        delegation_bus: nil
       )
         @run_turn = run_turn
         @tool_registry = tool_registry
@@ -23,6 +26,9 @@ module Atlas
         @interrupt_registry = interrupt_registry
         @summarizer = summarizer
         @active_turn_id = nil
+        @team_id = team_id
+        @role = role
+        @delegation_bus = delegation_bus
       end
 
       def run
@@ -50,13 +56,20 @@ module Atlas
         end
 
         @tool_registry.with_context(
-          Atlas::Tools::ExecutionContext.new(memory_store: @memory_store)
+          Atlas::Tools::ExecutionContext.new(
+            memory_store: @memory_store,
+            session_id: @session_id,
+            team_id: @team_id,
+            role: @role,
+            delegation_bus: @delegation_bus
+          )
         ) do
           result = @run_turn.call(
             session_id: @session_id,
             user_message: stripped,
             tools: @tool_registry.llm_tools,
-            system_role: "developer"
+            system_role: @role || "developer",
+            team: @team_id
           )
 
           if result.success?
@@ -77,7 +90,7 @@ module Atlas
 
         case name
         when "/help"
-          puts "Slash: /new /model [name] /stop /usage /compress"
+          puts "Slash: /new /model [name] /stop /usage /compress /team"
         when "/new"
           @session_id = SecureRandom.uuid
           puts "New session: #{@session_id}"

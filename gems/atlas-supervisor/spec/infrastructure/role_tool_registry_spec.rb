@@ -19,6 +19,11 @@ RSpec.describe Atlas::Supervisor::RoleToolRegistry do
       registry = role_registry.for_role("developer")
       expect(registry.list).to include("write_file", "shell")
     end
+
+    it "inherits guardrails from the base registry" do
+      expect(role_registry.for_role("developer").guardrails).to equal(base_registry.guardrails)
+      expect(role_registry.for_role("reviewer").hook_runner).to equal(base_registry.hook_runner)
+    end
   end
 
   describe "#tool_allowed?" do

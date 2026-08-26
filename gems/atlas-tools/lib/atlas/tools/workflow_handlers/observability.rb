@@ -19,18 +19,50 @@ module Atlas
         end
 
         def ingest(ctx)
+          session_id = resolve_session_id(ctx)
           payload = {
+            "session_id" => session_id,
             "events" => default_events,
             "corrections" => [
               { "failure" => "tool timeout", "fix" => "retry with backoff" }
             ],
             "ingested_at" => Time.now.utc.iso8601
           }
+
+          if defined?(Atlas::Runtime::SessionMetricsAggregator) && event_store_for(ctx)
+            metrics = Atlas::Runtime::SessionMetricsAggregator.new(event_store: event_store_for(ctx))
+                                              .call(session_id: session_id)
+            payload["metrics"] = metrics.value!.to_h if metrics.success?
+          end
+
           ctx.workflow_run.write_blackboard(section: "obs", key: "ingest", value: payload)
           payload
         end
 
         def aggregate_costs(ctx)
+          if defined?(Atlas::Supervisor::ObservabilityBridge)
+            return Atlas::Supervisor::ObservabilityBridge.aggregate(ctx)
+          end
+
+          session_id = resolve_session_id(ctx)
+          store = event_store_for(ctx)
+
+          if defined?(Atlas::Runtime::SessionMetricsAggregator) && store
+            result = Atlas::Runtime::SessionMetricsAggregator.new(event_store: store).call(session_id: session_id)
+            if result.success?
+              metrics = result.value!
+              payload = {
+                "total_tokens" => metrics.llm_tokens_est,
+                "cost_usd" => (metrics.llm_tokens_est * 0.000002).round(6),
+                "cost_per_turn_est" => metrics.cost_per_turn_est,
+                "counts_by_kind" => metrics.counts_by_kind,
+                "session_id" => session_id
+              }
+              ctx.workflow_run.write_blackboard(section: "obs", key: "costs", value: payload)
+              return payload
+            end
+          end
+
           events = ctx.workflow_run.blackboard.dig("obs", "ingest", "events") || default_events
           total = Array(events).sum { |event| event["tokens"].to_i }
           payload = {
@@ -49,18 +81,43 @@ module Atlas
 
         def export_dataset(ctx)
           run = ctx.workflow_run
-          session_id = run.inputs["session_id"] || run.workflow_id.to_s
+          session_id = resolve_session_id(ctx)
+          store = event_store_for(ctx)
+          if store && defined?(Atlas::Eval::ExportTrajectory)
+            begin
+              path = Atlas::Eval::ExportTrajectory.from_session_log(
+                session_id: session_id,
+                event_store: store
+              )
+              payload = { "path" => path, "session_id" => session_id, "source" => "session_log" }
+              run.write_blackboard(section: "obs", key: "export", value: payload)
+              return payload
+            rescue StandardError
+              # fall through to blackboard-based export
+            end
+          end
+
           record = {
             "session_id" => session_id,
             "messages" => dataset_messages(run),
             "tool_calls" => dataset_tool_calls(run),
             "scores" => nil,
+            "proposals" => run.blackboard.dig("obs", "proposals"),
             "exported_at" => Time.now.utc.iso8601
           }
           path = write_jsonl(session_id, record)
           payload = { "path" => path, "session_id" => session_id }
           run.write_blackboard(section: "obs", key: "export", value: payload)
           payload
+        end
+
+        def resolve_session_id(ctx)
+          run = ctx.workflow_run
+          run.inputs["session_id"] || run.inputs[:session_id] || run.workflow_id.to_s
+        end
+
+        def event_store_for(_ctx)
+          Thread.current[:atlas_event_store]
         end
 
         def default_events

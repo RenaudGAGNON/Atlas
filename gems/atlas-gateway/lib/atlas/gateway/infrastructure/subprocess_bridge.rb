@@ -56,18 +56,28 @@ module Atlas
       def spawn_process
         cleanup_process unless @wait_thr.nil? && @stdin.nil?
 
-        stdin, stdout, _stderr, wait_thr = Open3.popen3(@env, *@command)
+        stdin, stdout, stderr, wait_thr = Open3.popen3(@env, *@command)
         @stdin = stdin
         @wait_thr = wait_thr
         @pid = wait_thr.pid
 
+        Thread.new { drain_stderr(stderr) }
         @reader_thr = Thread.new { read_loop(stdout, wait_thr) }
+      end
+
+      def drain_stderr(stderr)
+        stderr.each_line { |line| warn "[discord_worker] #{line.chomp}" }
+      rescue IOError, Errno::EPIPE
+        nil
       end
 
       def read_loop(stdout, wait_thr)
         stdout.each_line do |line|
           message = JsonLineProtocol.decode(line)
           @on_message&.call(message) if message
+        rescue Atlas::Gateway::Error => e
+          # Non-JSON noise from the worker (e.g. libsodium warning) must not kill IPC.
+          warn "[atlas-gateway] ignoring non-protocol stdout: #{e.message}"
         end
       rescue IOError, Errno::EPIPE
         # subprocess closed stdout

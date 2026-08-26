@@ -1,0 +1,5 @@
+hooks:
+  - event: session_end
+    run: bundle exec ruby .atlas/hooks/session_reflection.rb
+  - event: post_tool_use
+    run: bundle exec ruby .atlas/hooks/staging_promotion.rb

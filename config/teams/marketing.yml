@@ -2,6 +2,8 @@ team:
   id: marketing
   description: "Content publishing and growth loops"
   default_workflow: content_publish_loop
+  roles:
+    - lead
   workflows:
     - content_publish_loop
   success_metrics:

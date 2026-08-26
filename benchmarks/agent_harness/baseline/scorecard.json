@@ -1,0 +1,33 @@
+{
+  "protocol_id": "20260824T202239Z",
+  "generated_at": "2026-08-24T20:22:39Z",
+  "source_report": "benchmarks/agent_harness/results/20260824T202239Z_report.md",
+  "note": "RSI baseline captured before EPIC-43 Self-Harness implementation",
+  "by_source": [
+    {
+      "source": "local",
+      "harness": "atlas",
+      "n": 60,
+      "mean_success": 0.869,
+      "mean_tokens": 56785.3167,
+      "mean_rounds": 9.9167,
+      "mean_quality": 7.7833,
+      "mean_wall_s": 30.7151,
+      "mean_efficiency": 0.0912,
+      "mean_composite": 9.8594
+    },
+    {
+      "source": "local",
+      "harness": "hermes",
+      "n": 60,
+      "mean_success": 0.8867,
+      "mean_tokens": 78259.5667,
+      "mean_rounds": 9.4333,
+      "mean_quality": 8.3833,
+      "mean_wall_s": 36.114,
+      "mean_efficiency": 0.0821,
+      "mean_composite": 10.3577
+    }
+  ],
+  "self_improve_tasks": ["skill_invent_reuse", "tool_script_reuse"]
+}

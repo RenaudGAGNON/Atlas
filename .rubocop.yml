@@ -50,6 +50,11 @@ Metrics/ClassLength:
     - "gems/atlas-mission/lib/atlas/mission/infrastructure/mission_repository.rb"
     - "gems/atlas-supervisor/lib/atlas/supervisor/application/**/*"
     - "gems/atlas-cli/lib/atlas/cli/application/mission_commands.rb"
+    - "gems/atlas-cli/lib/atlas/cli/adapters/thor_cli.rb"
+    - "gems/atlas-cli/lib/atlas/cli/application/chat_repl.rb"
+    - "gems/atlas-tools/lib/atlas/tools/dispatch_pipeline.rb"
+    - "gems/atlas-supervisor/lib/atlas/supervisor/infrastructure/subagent_runner.rb"
+    - "gems/atlas-gateway/lib/atlas/gateway/application/handle_message.rb"
     - "gems/atlas-plugin-codegraph/lib/atlas/plugin/codegraph/indexer.rb"
     - "gems/atlas-mcp/lib/atlas/mcp/**/*"
     - "lib/tasks/architecture.rake"
@@ -62,6 +67,13 @@ Metrics/ParameterLists:
     - "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb"
     - "gems/atlas-mission/lib/atlas/mission/domain/**/*"
     - "gems/atlas-team/lib/atlas/team/domain/**/*"
+    - "gems/atlas-tools/lib/atlas/tools/dispatch_pipeline.rb"
+    - "gems/atlas-tools/lib/atlas/tools/execution_context.rb"
+    - "gems/atlas-tools/lib/atlas/tools/registry.rb"
+    - "gems/atlas-supervisor/lib/atlas/supervisor/infrastructure/subagent_runner.rb"
+    - "gems/atlas-supervisor/lib/atlas/supervisor/infrastructure/delegation_bus.rb"
+    - "gems/atlas-gateway/lib/atlas/gateway/application/handle_message.rb"
+    - "gems/atlas-cli/lib/atlas/cli/application/chat_repl.rb"
 
 Metrics/AbcSize:
   Exclude:
@@ -75,6 +87,7 @@ Metrics/AbcSize:
     - "gems/atlas-mcp/lib/atlas/mcp/**/*"
     - "gems/atlas-plugin-codegraph/lib/atlas/plugin/codegraph/**/*"
     - "gems/atlas-admin/lib/atlas/admin/**/*"
+    - "gems/atlas-gateway/lib/atlas/gateway/**/*"
     - "gems/atlas-memory/lib/atlas/memory/infrastructure/decision_graph_cypher.rb"
 
 Metrics/CyclomaticComplexity:
@@ -89,6 +102,7 @@ Metrics/CyclomaticComplexity:
     - "gems/atlas-mcp/lib/atlas/mcp/**/*"
     - "gems/atlas-plugin-codegraph/lib/atlas/plugin/codegraph/**/*"
     - "gems/atlas-admin/lib/atlas/admin/**/*"
+    - "gems/atlas-gateway/lib/atlas/gateway/**/*"
     - "gems/atlas-memory/lib/atlas/memory/infrastructure/decision_graph_cypher.rb"
     - "gems/atlas-memory/lib/atlas/memory/infrastructure/neo4j_decision_graph_adapter.rb"
 
@@ -103,6 +117,7 @@ Metrics/PerceivedComplexity:
     - "gems/atlas-supervisor/lib/atlas/supervisor/**/*"
     - "gems/atlas-mcp/lib/atlas/mcp/**/*"
     - "gems/atlas-plugin-codegraph/lib/atlas/plugin/codegraph/**/*"
+    - "gems/atlas-gateway/lib/atlas/gateway/**/*"
 
 Naming/ConstantName:
   Exclude:
@@ -122,6 +137,7 @@ Metrics/MethodLength:
     - "gems/atlas-plugin-codegraph/lib/atlas/plugin/codegraph/**/*"
     - "gems/atlas-admin/lib/atlas/admin/**/*"
     - "gems/atlas-memory/lib/atlas/memory/infrastructure/decision_graph_cypher.rb"
+    - "gems/atlas-gateway/lib/atlas/gateway/**/*"
 
 Metrics/ModuleLength:
   Exclude:
@@ -139,6 +155,7 @@ Lint/UnusedMethodArgument:
     - "gems/atlas-runtime/lib/atlas/runtime/infrastructure/openai_provider.rb"
     - "gems/atlas-tools/lib/atlas/tools/execution_context.rb"
     - "gems/atlas-ports/lib/atlas/ports/domain/llm_provider.rb"
+    - "gems/atlas-tools/lib/atlas/tools/noop_hook_runner.rb"
     - "gems/atlas-memory/lib/atlas/memory/infrastructure/null_decision_graph_adapter.rb"
 
 Lint/DuplicateBranch:

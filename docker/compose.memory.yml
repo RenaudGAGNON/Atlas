@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: atlas
       POSTGRES_DB: atlas_dev
     ports:
-      - "5432:5432"
+      - "${ATLAS_POSTGRES_PORT:-5432}:5432"
     volumes:
       - atlas_pg_data:/var/lib/postgresql/data
     healthcheck:
@@ -18,7 +18,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "${ATLAS_REDIS_PORT:-6379}:6379"
     volumes:
       - atlas_redis_data:/data
     healthcheck:

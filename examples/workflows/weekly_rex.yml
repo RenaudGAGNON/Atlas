@@ -1,0 +1,20 @@
+workflow:
+  id: weekly_rex
+  team: improvement
+  trigger: 'cron "0 9 * * 1"'
+  steps:
+    - id: digest
+      type: tool
+      handler: rex.digest
+    - id: report
+      type: agent
+      depends_on: [digest]
+      role: rex
+    - id: write
+      type: tool
+      depends_on: [report]
+      handler: rex.write_report
+    - id: pr
+      type: tool
+      depends_on: [write]
+      handler: rex.open_pr

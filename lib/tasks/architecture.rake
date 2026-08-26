@@ -68,7 +68,7 @@ class ArchitectureChecker
       forbidden: SURFACES,
       allowed_gems: %w[
         atlas-types atlas-ports atlas-workflow atlas-mission atlas-runtime atlas-tools atlas-team
-        atlas-memory atlas-context atlas-router atlas-eval atlas-mcp atlas-swarm
+        atlas-memory atlas-context atlas-router atlas-eval atlas-mcp atlas-swarm atlas-plugins
       ]
     },
     "atlas-swarm" => {
@@ -118,13 +118,18 @@ class ArchitectureChecker
       ]
     },
     "atlas-admin" => {
-      forbidden: [/atlas-cli/, /atlas-gateway/, /atlas-runtime/, /atlas-supervisor/, %r{atlas[-/]swarm}],
-      allowed_gems: %w[atlas-types atlas-ports atlas-mission atlas-memory atlas-response]
+      forbidden: [/atlas-cli/],
+      allowed_gems: %w[
+        atlas-types atlas-ports atlas-mission atlas-memory atlas-response
+        atlas-runtime atlas-supervisor atlas-plugins atlas-tools atlas-team atlas-gateway atlas-context
+        atlas-swarm
+      ]
     },
     "atlas-gateway" => {
       forbidden: [/atlas-cli/, %r{atlas[-/]swarm}],
       allowed_gems: %w[
         atlas-types atlas-ports atlas-runtime atlas-supervisor atlas-response atlas-context atlas-tools atlas-memory
+        atlas-team atlas-plugins atlas-mcp
       ]
     }
   }.freeze

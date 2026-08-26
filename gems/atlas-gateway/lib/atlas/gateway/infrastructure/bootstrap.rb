@@ -1,11 +1,14 @@
 # frozen_string_literal: true
 
+require "fileutils"
+require "tmpdir"
+
 module Atlas
   module Gateway
     module Bootstrap
       module_function
 
-      def build(config_root: Dir.pwd, worker_script: nil, adapter: nil)
+      def build(config_root: Dir.pwd, worker_script: nil, adapter: nil, db: nil)
         config = ConfigLoader.new(config_root: config_root).load
         pairing = PairingPolicy.new(
           allowed_users: config.allowed_users,
@@ -14,16 +17,34 @@ module Atlas
         )
         sessions = SessionRegistry.new
         interrupt_turn = Atlas::Runtime::InterruptTurn.new
+        db ||= default_db
+        conversation_store = SequelConversationStore.new(db)
 
-        tool_registry = Atlas::Tools::Boot.default_registry
+        boot = Atlas::Boot.for(surface: :gateway, config_root: config_root)
+        tool_registry = boot.registry
+        role_tools = boot.role_tools
+        team_registry = boot.team_registry
+        org_registry = boot.org_registry
+        agent_registry = boot.agent_registry
+        org_resolver = OrgSessionResolver.new(
+          org_registry: org_registry,
+          session_registry: sessions,
+          agent_registry: agent_registry,
+          surface: :discord
+        )
+
         memory_store = Atlas::Memory::InMemoryStore.new
         context_builder = Atlas::Context::BuildContext.new(
+          system_prompt: lambda { |_kwargs = nil|
+            Thread.current[:atlas_agent_soul].to_s
+          },
           recall_memory: lambda { |query:, limit:|
-            memory_store.recall(query: query, scope: "project:discord", limit: limit)
+            scope = Thread.current[:atlas_agent_memory_scope] || "project:discord"
+            memory_store.recall(query: query, scope: scope, limit: limit)
           }
         )
         provider = Atlas::Runtime::ProviderFactory.build
-        unless Atlas::Runtime::ProviderFactory.openai_configured?
+        if provider.is_a?(Atlas::Runtime::MockProvider)
           provider.register("developer") do |messages|
             if messages.any? { |m| m[:role] == :tool }
               { content: "Tool round complete.", tool_calls: [] }
@@ -33,13 +54,24 @@ module Atlas
           end
         end
 
+        delegation_bus = Atlas::Supervisor::DelegationBus.new(
+          llm_provider: provider,
+          team_registry: team_registry,
+          org_registry: org_registry
+        )
+
         run_turn = Atlas::Runtime::RunTurn.new(
           llm_provider: provider,
           tool_registry: tool_registry,
           context_builder: context_builder,
           interrupt_registry: interrupt_turn,
+          hook_runner: boot.hook_runner,
+          event_store: begin
+            db.table_exists?(:runtime_events) ? Atlas::Runtime::SequelEventStore.new(db) : nil
+          rescue StandardError
+            nil
+          end,
           on_turn_registered: lambda { |turn_id|
-            # user_id is bound per HandleMessage call via thread-local in gateway wiring
             user_id = Thread.current[:atlas_gateway_user_id]
             sessions.track_turn!(user_id: user_id, turn_id: turn_id) if user_id
           }
@@ -57,7 +89,14 @@ module Atlas
           session_registry: sessions,
           run_turn: TrackingRunTurn.new(run_turn: run_turn),
           tool_registry: tool_registry,
-          memory_store: memory_store
+          memory_store: memory_store,
+          org_resolver: org_resolver,
+          team_registry: team_registry,
+          agent_registry: agent_registry,
+          role_tools: role_tools,
+          delegation_bus: delegation_bus,
+          conversation_store: conversation_store,
+          surface: :discord
         )
 
         handle_slash = HandleSlashCommand.new(
@@ -65,7 +104,9 @@ module Atlas
           pairing_policy: pairing,
           session_registry: sessions,
           interrupt_turn: interrupt_turn,
-          run_turn: run_turn
+          run_turn: run_turn,
+          conversation_store: conversation_store,
+          memory_store: memory_store
         )
 
         handle_mission = HandleMissionNotify.new(adapter: discord_adapter)
@@ -86,8 +127,27 @@ module Atlas
           session_registry: sessions,
           interrupt_turn: interrupt_turn,
           handle_message: handle_message,
-          handle_slash_command: handle_slash
+          handle_slash_command: handle_slash,
+          conversation_store: conversation_store,
+          db: db,
+          boot: boot
         }
+      end
+
+      def default_db
+        require "sequel"
+        url = ENV.fetch("DATABASE_URL", nil)
+        if url && !url.to_s.strip.empty?
+          Sequel.connect(url)
+        else
+          profile = ENV.fetch("ATLAS_PROFILE", "default")
+          path = File.expand_path("~/.atlas/profiles/#{profile}/atlas.db")
+          FileUtils.mkdir_p(File.dirname(path))
+          Sequel.sqlite(path)
+        end
+      rescue StandardError
+        require "sequel"
+        Sequel.sqlite(File.join(Dir.tmpdir, "atlas-gateway-#{Process.pid}.db"))
       end
 
       class TrackingRunTurn

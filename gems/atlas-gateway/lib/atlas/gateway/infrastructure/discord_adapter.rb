@@ -5,6 +5,8 @@ require "securerandom"
 module Atlas
   module Gateway
     class DiscordAdapter
+      include Atlas::Ports::ChannelAdapter
+
       attr_reader :bridge, :config
 
       def initialize(config:, config_root: Dir.pwd, bridge: nil, worker_script: nil, on_message: nil, on_exit: nil)
@@ -79,8 +81,12 @@ module Atlas
         token = ENV.fetch(token_env, nil)
         raise Error, "missing #{token_env} environment variable" if token.nil? || token.empty?
 
-        env = { token_env => token, "DISCORD_WORKER_MODE" => "live" }
-        command = [RbConfig.ruby, script]
+        env = ENV.to_h.merge(
+          token_env => token,
+          "DISCORD_WORKER_MODE" => "live",
+          "BUNDLE_GEMFILE" => ENV.fetch("BUNDLE_GEMFILE", File.expand_path("Gemfile", @config_root))
+        )
+        command = [RbConfig.ruby, "-r", "bundler/setup", script]
 
         SubprocessBridge.new(
           command: command,

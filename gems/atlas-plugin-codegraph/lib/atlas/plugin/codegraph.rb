@@ -4,6 +4,7 @@ require "atlas/plugins"
 require_relative "codegraph/version"
 require_relative "codegraph/indexer"
 require_relative "codegraph/query"
+require_relative "codegraph/admin_app"
 
 module Atlas
   module Plugin

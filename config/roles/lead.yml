@@ -1,0 +1,15 @@
+role: lead
+orchestrator: true
+delegates_to: []
+toolset:
+  - read_file
+  - grep
+  - memory
+  - echo
+  - invoke_subagent
+  - route_to_role
+  - escalate_to_service
+forbidden:
+  - shell
+  - write_file
+system_prompt_template: roles/lead.md

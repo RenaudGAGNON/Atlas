@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 router:
-  default_model: openai/gpt-4o-mini
+  default_model: openrouter/auto
   rules:
     - match: { task_role: architect }
       model: anthropic/claude-sonnet-4
@@ -10,7 +10,7 @@ router:
     - match: { task_role: reviewer }
       model: anthropic/claude-sonnet-4
     - match: { task_type: summarize }
-      model: local/qwen-7b
+      model: openai/gpt-4o-mini
   classifier:
     enabled: false
     model: openai/gpt-4o-mini
@@ -20,3 +20,5 @@ router:
   budget:
     max_cost_usd: 10.0
     max_tokens: 500_000
+    max_tool_calls: 200
+    max_iterations: 50

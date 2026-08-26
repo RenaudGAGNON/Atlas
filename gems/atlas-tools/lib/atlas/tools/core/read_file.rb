@@ -7,7 +7,7 @@ module Atlas
 
       def read_file
         Definition.build(:read_file) do
-          description "Read file contents with optional offset and limit"
+          description "Read file contents. Required arg: path (string). Optional: offset, limit."
           capability "fs:read"
 
           params do
@@ -17,6 +17,11 @@ module Atlas
           end
 
           execute do |path:, ctx:, offset: nil, limit: nil|
+            policy = ctx.path_policy || PathPolicy.open
+            if policy.denied?(path, cwd: ctx.cwd)
+              next Atlas::Response.denied("path denied by guardrails: #{path}")
+            end
+
             absolute = File.expand_path(path, ctx.cwd)
             lines = File.readlines(absolute)
             slice = lines

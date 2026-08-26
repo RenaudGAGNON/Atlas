@@ -1,0 +1,3 @@
+module Atlas::Ports::SpanExporter
+  def export: (span: Hash[Symbol, untyped]) -> void
+end

@@ -1,0 +1,5 @@
+module Atlas::Ports::AdminExtension
+  def menu_items: () -> Array[Hash[Symbol, untyped]]
+  def rack_app: () -> untyped
+  def ui_contrib: () -> Hash[Symbol, untyped]
+end

@@ -16,6 +16,8 @@ require "atlas/router"
 require_relative "cli/version"
 require_relative "cli/profile"
 require_relative "cli/infrastructure/database"
+require_relative "cli/infrastructure/env_file"
+require_relative "cli/application/setup"
 require_relative "cli/application/chat_repl"
 require_relative "cli/application/mission_commands"
 require_relative "cli/application/gateway_commands"
@@ -26,6 +28,11 @@ require_relative "cli/application/export_commands"
 require_relative "cli/application/graph_commands"
 require_relative "cli/application/admin_commands"
 require_relative "cli/application/swarm_commands"
+require_relative "cli/application/replay_commands"
+require_relative "cli/application/trace_commands"
+require_relative "cli/application/session_commands"
+require_relative "cli/application/improve_commands"
+require_relative "cli/application/rex_commands"
 require_relative "cli/application/mission_notify"
 require_relative "cli/adapters/thor_cli"
 
@@ -34,6 +41,7 @@ module Atlas
     module_function
 
     def start(argv = ARGV)
+      EnvFile.load!
       Adapters::ThorCLI.start(argv)
     end
   end

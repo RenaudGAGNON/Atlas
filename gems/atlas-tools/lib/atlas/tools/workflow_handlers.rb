@@ -15,6 +15,7 @@ module Atlas
         Gmail.register(registry)
         Marketing.register(registry)
         Observability.register(registry)
+        Rex.register(registry)
         registry
       end
 
@@ -150,3 +151,4 @@ require_relative "adapters/mailbox"
 require_relative "workflow_handlers/gmail"
 require_relative "workflow_handlers/marketing"
 require_relative "workflow_handlers/observability"
+require_relative "workflow_handlers/rex"

@@ -1,0 +1,83 @@
+/* Standalone HTML pages (mission / graph views) on Pico */
+body.standalone {
+  overflow: auto;
+  max-width: none;
+  padding: 0;
+  min-height: 100vh;
+  background: var(--pico-background-color);
+}
+
+.standalone-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 1.25rem;
+  border-bottom: 1px solid var(--pico-muted-border-color);
+  background: var(--pico-card-background-color);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.standalone-header a[role="button"] {
+  width: auto;
+  margin: 0;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.standalone-main {
+  padding: 1.5rem 1rem 2.5rem;
+  max-width: 960px;
+}
+
+.standalone-main article {
+  margin: 0;
+}
+
+.standalone-main h1 {
+  margin-bottom: 0.35rem;
+  font-size: 1.45rem;
+}
+
+.standalone-main h2 {
+  margin-top: 1.5rem;
+}
+
+.status-pill {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--pico-primary-background);
+  color: var(--pico-primary);
+}
+
+.status-pill.status-completed,
+.status-pill.status-succeeded {
+  background: color-mix(in srgb, #3ecf8e 22%, transparent);
+  color: #3ecf8e;
+}
+
+.status-pill.status-failed,
+.status-pill.status-error {
+  background: color-mix(in srgb, #ff6b6b 22%, transparent);
+  color: #ff6b6b;
+}
+
+.status-pill.status-running,
+.status-pill.status-pending {
+  background: color-mix(in srgb, #f0b429 22%, transparent);
+  color: #f0b429;
+}
+
+pre.blackboard {
+  background: var(--pico-code-background-color, var(--pico-card-background-color));
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: var(--pico-border-radius);
+  padding: 1rem;
+  overflow: auto;
+  max-height: 50vh;
+  font-size: 0.85rem;
+}

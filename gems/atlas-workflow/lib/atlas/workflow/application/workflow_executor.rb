@@ -122,11 +122,50 @@ module Atlas
         step_run.mark_running!
         apply_wait(step)
 
-        result = dispatch_step(step, run)
+        result = with_orchestration_span(run, step) { dispatch_step(step, run) }
         handle_step_result(workflow, run, step, step_run, result)
       rescue StandardError => e
         run.step_run(step.id).mark_failed!(error: e)
         apply_on_failure(workflow, run, step)
+      end
+
+      def with_orchestration_span(run, step)
+        return yield unless defined?(Atlas::Runtime::SpanContext)
+
+        session_id = run.respond_to?(:session_id) ? run.session_id : run.workflow_id.to_s
+        Atlas::Runtime::SpanContext.with_child(
+          kind: "orchestration",
+          session_id: session_id.to_s,
+          team: run.respond_to?(:team_id) ? run.team_id : nil,
+          role: step.respond_to?(:role) ? step.role : nil
+        ) do |span|
+          started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          value = yield
+          record_orchestration_span(session_id, step, span, started)
+          value
+        end
+      end
+
+      def record_orchestration_span(session_id, step, span, started_at)
+        store = Thread.current[:atlas_event_store]
+        return unless store && defined?(Atlas::Runtime::Events::SpanRecorded)
+
+        duration_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at) * 1000).to_i
+        store.append(
+          Atlas::Runtime::Events::SpanRecorded.new(
+            session_id: session_id.to_s,
+            turn_id: step.id.to_s,
+            kind: "orchestration",
+            duration_ms: duration_ms,
+            trace_id: span.trace_id,
+            span_id: span.span_id,
+            parent_span_id: span.parent_span_id,
+            team: span.team,
+            role: span.role
+          )
+        )
+      rescue StandardError
+        nil
       end
 
       def apply_wait(step)
@@ -231,10 +270,34 @@ module Atlas
         end
       end
 
-      def execute_parallel(step, _run)
-        outputs = step.arms.to_h do |arm|
-          [arm, { status: :forked, arm: arm }]
+      def execute_parallel(step, run)
+        workflow = run.workflow
+        arms = step.arms
+        outputs = {}
+
+        if Atlas::Runtime::Reactor.async_available?
+          Atlas::Runtime::Reactor.run do
+            tasks = arms.map do |arm|
+              Async do
+                child_step = workflow.step(arm)
+                raise "parallel arm #{arm} not found" unless child_step
+
+                execute_step(workflow, run, child_step)
+                run.step_run(arm)&.output
+              end
+            end
+            arms.zip(tasks.map(&:wait)).each { |arm, out| outputs[arm] = out }
+          end
+        else
+          arms.each do |arm|
+            child_step = workflow.step(arm)
+            next unless child_step
+
+            execute_step(workflow, run, child_step)
+            outputs[arm] = run.step_run(arm)&.output
+          end
         end
+
         success(arms: outputs)
       end
 

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "yaml"
+
 module Atlas
   module Plugins
     class Loader
@@ -53,17 +55,19 @@ module Atlas
         end
       end
 
-      def load_bundled_gem(_root)
-        nil
-      end
-
       def parse_manifest(dir, path)
-        data = YAML.safe_load_file(path, symbolize_names: true)
+        data = YAML.safe_load_file(path, symbolize_names: true) || {}
         {
           name: data[:name],
           version: data[:version],
           entrypoint: data[:entrypoint],
           hooks: Array(data[:hooks]),
+          tools: Array(data[:tools]),
+          skills: Array(data[:skills]),
+          mcp: Array(data[:mcp]),
+          gateway: data[:gateway],
+          capabilities: Array(data[:capabilities]).map(&:to_s),
+          admin: data[:admin],
           root: dir
         }
       end

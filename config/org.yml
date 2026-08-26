@@ -1,0 +1,21 @@
+org:
+  max_subagent_depth: 2
+  max_escalations: 1
+  services:
+    - id: dev
+      team: dev
+      orchestrator_role: architect
+      discord_channels: []
+      escalation_order:
+        - improvement
+    - id: marketing
+      team: marketing
+      orchestrator_role: lead
+      discord_channels: []
+      escalation_order:
+        - dev
+    - id: improvement
+      team: improvement
+      orchestrator_role: lead
+      discord_channels: []
+      escalation_order: []

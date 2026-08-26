@@ -1,0 +1,5 @@
+id,name,qty,price_cents,active
+1,Widget,3,199,true
+2,Gadget,0,499,false
+3,Sprocket,12,50,true
+4,Doohickey,1,1250,true

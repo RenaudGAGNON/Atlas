@@ -6,6 +6,7 @@ require_relative "core/memory"
 require_relative "core/patch_file"
 require_relative "core/read_file"
 require_relative "core/shell"
+require_relative "core/skill"
 require_relative "core/todo"
 require_relative "core/write_file"
 
@@ -23,6 +24,7 @@ module Atlas
         registry.register("memory", memory)
         registry.register("echo", echo)
         registry.register("todo", todo)
+        registry.register("skill", skill)
         registry
       end
     end

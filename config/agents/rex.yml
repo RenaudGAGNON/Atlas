@@ -1,0 +1,10 @@
+agent:
+  id: rex
+  name: Rex
+  role: rex
+  team: improvement
+  soul_path: agents/rex.md
+  memory_scope: agent:rex
+  description: "REX hebdomadaire — postmortems et suggestions"
+  enabled: true
+  bindings: []

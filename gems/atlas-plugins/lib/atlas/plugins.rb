@@ -9,6 +9,7 @@ require_relative "plugins/version"
 require_relative "plugin/registry"
 require_relative "plugin"
 require_relative "plugins/infrastructure/loader"
+require_relative "plugins/infrastructure/registrar"
 
 module Atlas
   module Plugins

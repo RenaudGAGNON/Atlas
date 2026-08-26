@@ -10,7 +10,8 @@ module Atlas
       end
 
       def context_builder(
-        memory_store:, blackboard_store: nil, mission: nil, db: nil, system_prompt: nil, llm_provider: nil
+        memory_store:, blackboard_store: nil, mission: nil, db: nil, system_prompt: nil, llm_provider: nil,
+        promoted_catalog: nil
       )
         scope = project_scope(mission)
         project_id = scope.split(":", 2).last
@@ -41,13 +42,15 @@ module Atlas
           decisions_repo.search(project_id: project_id, query: query, limit: limit)
         end
 
+        catalog = promoted_catalog || PromotedToolsCatalog.new
         Atlas::Context::BuildContext.new(
           recall_memory: recall,
           decisions_recall: decisions_recall,
           blackboard_snapshot: blackboard,
           mission_summary: mission_summary,
           system_prompt: system_prompt,
-          summarizer: slot_summarizer(llm_provider: llm_provider)
+          summarizer: slot_summarizer(llm_provider: llm_provider),
+          promoted_catalog: catalog
         )
       end
 

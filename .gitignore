@@ -4,6 +4,9 @@
 /.rspec_status
 /coverage/
 /tmp/
+/benchmarks/agent_harness/results/*
+!/benchmarks/agent_harness/results/.gitkeep
+/benchmarks/agent_harness/bench.local.yml
 *.gem
 *.rbc
 /.yardoc/

@@ -25,6 +25,12 @@ module Atlas
         @budget_guard = budget_guard
         @human_approval = human_approval || Atlas::Workflow::StubHumanApproval.new(auto_approve: false)
         @on_complete = on_complete
+        @mission_queue = nil
+      end
+
+      def with_mission_queue(queue)
+        @mission_queue = queue
+        self
       end
 
       def call(
@@ -38,8 +44,53 @@ module Atlas
         base_tool_registry: nil,
         eval: false,
         resume_step: nil,
+        human_payload: {},
+        mission_queue: nil
+      )
+        queue = mission_queue || @mission_queue
+        runner = lambda do
+          execute(
+            workflow_path: workflow_path,
+            inputs: inputs,
+            team_id: team_id,
+            mission_id: mission_id,
+            continue: continue,
+            checkpoint: checkpoint,
+            llm_provider: llm_provider,
+            base_tool_registry: base_tool_registry,
+            eval: eval,
+            resume_step: resume_step,
+            human_payload: human_payload
+          )
+        end
+
+        if queue
+          queue.enqueue(
+            kind: "workflow",
+            payload: { workflow_path: workflow_path, mission_id: mission_id },
+            &runner
+          )
+        else
+          runner.call
+        end
+      end
+
+      def execute(
+        workflow_path: nil,
+        inputs: {},
+        team_id: nil,
+        mission_id: nil,
+        continue: false,
+        checkpoint: false,
+        llm_provider: nil,
+        base_tool_registry: nil,
+        eval: false,
+        resume_step: nil,
         human_payload: {}
       )
+        previous_store = Thread.current[:atlas_event_store]
+        previous_db = Thread.current[:atlas_improve_db]
+
         started = load_or_start(
           workflow_path: workflow_path,
           inputs: inputs,
@@ -68,6 +119,10 @@ module Atlas
           mission: mission,
           workflow: workflow
         )
+
+        event_store = ensure_event_store
+        Thread.current[:atlas_event_store] = event_store
+        Thread.current[:atlas_improve_db] = @db
 
         exec_result = if resume_step
                         executor.resume(
@@ -112,10 +167,30 @@ module Atlas
           budget: budget
         )
       ensure
+        Thread.current[:atlas_event_store] = previous_store
+        Thread.current[:atlas_improve_db] = previous_db
         close_mcp_host
       end
 
       private
+
+      def ensure_event_store
+        return nil unless @db
+
+        unless @db.table_exists?(:runtime_events)
+          @db.create_table?(:runtime_events) do
+            primary_key :id
+            String :session_id, null: false
+            String :turn_id, null: false
+            String :kind, null: false, text: true
+            String :payload, null: false, default: "{}"
+            DateTime :occurred_at, null: false
+          end
+        end
+        Atlas::Runtime::SequelEventStore.new(@db)
+      rescue StandardError
+        nil
+      end
 
       def load_or_start(workflow_path:, inputs:, team_id:, mission_id:, continue:)
         return load_existing(mission_id, workflow_path) if continue
@@ -169,15 +244,35 @@ module Atlas
       end
 
       def build_budget(mission)
+        router = Atlas::Router::ResolveModel.new
+        limits = Atlas::Types::BudgetLimits.from_config(router.budget_config)
         @budget_tracker || BudgetTracker.new(
-          mission_budget: mission.constraints["budget_tokens"] || mission.constraints[:budget_tokens]
+          mission_budget: mission.constraints["budget_tokens"] || mission.constraints[:budget_tokens],
+          limits: limits
         )
       end
 
+      def blackboard_workdir(snap)
+        entry = snap.dig("fs", "workdir") || snap.dig(:fs, :workdir)
+        return Dir.pwd unless entry
+
+        value = entry.is_a?(Hash) ? (entry["value"] || entry[:value]) : entry
+        value.to_s.empty? ? Dir.pwd : value.to_s
+      end
+
       def build_executor(llm_provider:, base_tool_registry:, budget:, mission:, workflow:)
-        base_registry = base_tool_registry || Atlas::Tools::Boot.default_registry
-        attach_mcp(base_registry)
+        if base_tool_registry
+          base_registry = base_tool_registry
+          DelegationTools.register_all(base_registry)
+          attach_mcp(base_registry)
+          boot_hook_runner = nil
+        else
+          boot = Atlas::Boot.for(surface: :workflow, config_root: @team_registry.config_root)
+          base_registry = boot.registry
+          boot_hook_runner = boot.hook_runner
+        end
         role_tools = RoleToolRegistry.new(base_registry: base_registry, team_registry: @team_registry)
+        org_registry = Atlas::Team::OrgRegistry.new(config_root: @team_registry.config_root)
 
         handler_registry = Atlas::Workflow::HandlerRegistry.new
         Atlas::Tools::WorkflowHandlers.register_all(handler_registry)
@@ -197,6 +292,12 @@ module Atlas
 
         reload_subscriber = build_reload_subscriber(base_registry)
         budget_guard = build_budget_guard(router)
+        delegation_bus = DelegationBus.new(
+          llm_provider: provider,
+          team_registry: @team_registry,
+          org_registry: org_registry,
+          event_store: nil
+        )
 
         run_turn = lambda do |session_id:, user_message:, system_role:, **|
           budget.record_tokens(DEFAULT_TOKEN_ESTIMATE)
@@ -215,13 +316,30 @@ module Atlas
             model: model,
             reload_subscriber: reload_subscriber,
             budget_guard: budget_guard,
-            budget_state: budget
+            budget_state: budget,
+            hook_runner: boot_hook_runner,
+            event_store: Thread.current[:atlas_event_store]
           )
 
+          snap = blackboard_store.snapshot(mission_id: mission.id)
+          workdir = blackboard_workdir(snap)
           registry.with_context(
-            Atlas::Tools::ExecutionContext.new(memory_store: memory_store)
+            Atlas::Tools::ExecutionContext.new(
+              cwd: workdir,
+              memory_store: memory_store,
+              session_id: session_id,
+              team_id: mission.team_id,
+              role: system_role,
+              blackboard: snap,
+              delegation_bus: delegation_bus
+            )
           ) do
-            turn.call(session_id: session_id, user_message: user_message, system_role: system_role)
+            turn.call(
+              session_id: session_id,
+              user_message: user_message,
+              system_role: system_role,
+              team: mission.team_id
+            )
           end
         end
 
@@ -348,7 +466,9 @@ module Atlas
 
       def wrap_provider(provider, router)
         fallbacks = router.fallback_chain.filter_map do |model|
-          FallbackProviderStub.new(model: model) if provider.is_a?(FallbackProviderStub)
+          next if model.to_s.strip.empty?
+
+          Atlas::Runtime::ProviderFactory.build_for_model(model)
         end
         return provider if fallbacks.empty?
 
@@ -408,7 +528,8 @@ module Atlas
       end
 
       def build_stub_llm
-        return Atlas::Runtime::ProviderFactory.build if Atlas::Runtime::ProviderFactory.openai_configured?
+        return Atlas::Runtime::ProviderFactory.build if Atlas::Runtime::ProviderFactory.llm_configured?
+        return Atlas::Runtime::ProviderFactory.build if Atlas::Runtime::ProviderFactory.dev_mock?
 
         llm = Atlas::Workflow::StubLlmProvider.new
         llm.register("developer") { { status: :approved, content: "implemented fix" } }

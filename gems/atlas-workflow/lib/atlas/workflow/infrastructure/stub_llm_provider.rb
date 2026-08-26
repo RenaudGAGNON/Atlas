@@ -13,11 +13,13 @@ module Atlas
       end
 
       # Port signature uses model/tools/stream; stub ignores them.
-      def complete(messages:, model:, tools: [], stream: false) # rubocop:disable Lint/UnusedMethodArgument
+      def complete(messages:, model:, tools: [], stream: false, &on_delta)
         role = extract_role(messages)
         response = @responses.fetch(role, @default_response)
         response = response.call if response.is_a?(Proc)
-        response
+        content = response.is_a?(Hash) ? response[:content].to_s : response.to_s
+        on_delta&.call({ type: :content, text: content }) if stream && on_delta
+        response.is_a?(Hash) ? response : { content: content, tool_calls: [] }
       end
 
       def register(role, response = nil, &block)

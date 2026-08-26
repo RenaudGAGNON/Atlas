@@ -46,7 +46,7 @@ RSpec.describe Atlas::Gateway::SlashCommandRegistrar do
     expect(captured.first[:authorization]).to eq("Bot bot-secret")
     expect(captured.first[:path]).to include("/applications/app-123/commands")
     body = JSON.parse(captured.first[:body])
-    expect(body.map { |cmd| cmd["name"] }).to include("new", "model", "stop", "usage")
+    expect(body.map { |cmd| cmd["name"] }).to include("new", "model", "stop", "usage", "compress")
   end
 
   it "skips without calling Discord when credentials are absent" do

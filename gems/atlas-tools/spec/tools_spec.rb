@@ -25,6 +25,24 @@ RSpec.describe Atlas::Tools::Registry do
     expect(response.code).to eq(:VALIDATION_FAILED)
   end
 
+  it "accepts path aliases for write_file" do
+    registry = described_class.new(
+      granted_capabilities: Atlas::Tools::Capabilities::ALL,
+      shell_approval: Atlas::Tools::ShellApproval::AutoApprove.new
+    )
+    Atlas::Tools::Core.register_all(registry)
+    Dir.mktmpdir do |dir|
+      registry.with_context(Atlas::Tools::ExecutionContext.new(cwd: dir)) do
+        response = registry.dispatch(
+          "write_file",
+          arguments: { filepath: "out.txt", text: "hello" }
+        )
+        expect(response.code).to eq(:SUCCESS)
+        expect(File.read(File.join(dir, "out.txt"))).to eq("hello")
+      end
+    end
+  end
+
   it "exposes JSON schema for LLM registration" do
     registry.register("echo", Atlas::Tools::Core.echo)
     schema = registry.fetch("echo")
@@ -37,9 +55,9 @@ RSpec.describe Atlas::Tools::Core, :integration do
   let(:registry) { Atlas::Tools::Boot.default_registry }
   let(:ctx) { Atlas::Tools::ExecutionContext.new }
 
-  it "registers eight core tools" do
+  it "registers nine core tools" do
     expect(registry.list).to contain_exactly(
-      "echo", "grep", "memory", "patch_file", "read_file", "shell", "todo", "write_file"
+      "echo", "grep", "memory", "patch_file", "read_file", "shell", "skill", "todo", "write_file"
     )
   end
 

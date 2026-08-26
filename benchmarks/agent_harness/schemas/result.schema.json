@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "atlas://benchmarks/agent_harness/result.schema.json",
+  "title": "AgentHarnessRunResult",
+  "type": "object",
+  "required": ["suite_id", "task_id", "harness", "model", "metrics", "artifacts"],
+  "properties": {
+    "suite_id": { "type": "string" },
+    "task_id": { "type": "string" },
+    "harness": { "enum": ["atlas", "hermes", "other"] },
+    "model": { "type": "string" },
+    "run_id": { "type": "string" },
+    "session_id": { "type": ["string", "null"] },
+    "started_at": { "type": "string", "format": "date-time" },
+    "finished_at": { "type": "string", "format": "date-time" },
+    "source": { "enum": ["local", "tau2", "swebench"] },
+    "external": {
+      "type": ["object", "null"],
+      "properties": {
+        "bench": { "type": "string" },
+        "domain": { "type": "string" },
+        "instance_id": { "type": "string" },
+        "task_id": { "type": "string" },
+        "resolved": { "type": "boolean" },
+        "resolved_rate": { "type": "number" },
+        "pass_at_1": { "type": "number" },
+        "n": { "type": "integer" }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "required": ["task_success", "llm_tokens", "llm_rounds", "wall_time_s", "tool_calls"],
+      "properties": {
+        "task_success": { "type": "number", "minimum": 0, "maximum": 1 },
+        "llm_tokens": { "type": "integer", "minimum": 0 },
+        "llm_tokens_in": { "type": ["integer", "null"], "minimum": 0 },
+        "llm_tokens_out": { "type": ["integer", "null"], "minimum": 0 },
+        "llm_tokens_cache": { "type": ["integer", "null"], "minimum": 0 },
+        "llm_rounds": { "type": "integer", "minimum": 0 },
+        "wall_time_s": { "type": "number", "minimum": 0 },
+        "tool_calls": { "type": "integer", "minimum": 0 },
+        "artifact_quality": { "type": ["number", "null"], "minimum": 0, "maximum": 10 },
+        "efficiency": { "type": ["number", "null"] },
+        "test_pass_rate": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "reward": { "type": ["number", "null"] },
+        "mission_step_completion": { "type": ["number", "null"] },
+        "workflow_dag_progress": { "type": ["number", "null"] },
+        "team_handoff_count": { "type": ["integer", "null"] },
+        "policy_deny_rate": { "type": ["number", "null"] },
+        "budget_headroom": { "type": ["number", "null"] },
+        "context_pack_ratio": { "type": ["number", "null"] },
+        "memory_recall_hits": { "type": ["integer", "null"] },
+        "subagent_spawn_count": { "type": ["integer", "null"] },
+        "guardrail_trips": { "type": ["integer", "null"] },
+        "privacy_redaction_hits": { "type": ["integer", "null"] },
+        "multi_tool_round": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "multi_tool_rounds": { "type": ["integer", "null"], "minimum": 0 },
+        "tools_per_round_mean": { "type": ["number", "null"], "minimum": 0 },
+        "tools_per_round_p95": { "type": ["number", "null"], "minimum": 0 },
+        "tools_per_round_max": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "bytes"],
+        "properties": {
+          "path": { "type": "string" },
+          "bytes": { "type": "integer" },
+          "sha256": { "type": "string" }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "ok"],
+        "properties": {
+          "kind": { "type": "string" },
+          "ok": { "type": "boolean" },
+          "detail": { "type": "string" }
+        }
+      }
+    },
+    "judge": {
+      "type": "object",
+      "properties": {
+        "model": { "type": "string" },
+        "score": { "type": "number" },
+        "rationale": { "type": "string" }
+      }
+    },
+    "notes": { "type": "string" }
+  }
+}

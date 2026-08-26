@@ -9,6 +9,7 @@ require "bundler/setup"
 require "json"
 require "atlas/gateway"
 
+Atlas::Gateway::LivePreflight.load_env_file
 result = Atlas::Gateway::SlashCommandRegistrar.new.call
 if result.failure?
   warn result.failure.message

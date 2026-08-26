@@ -15,15 +15,33 @@ module Atlas
         Profile.ensure!(profile)
         url = ENV.fetch("DATABASE_URL", nil)
         db = if url && !url.empty?
-               Sequel.connect(url)
+               begin
+                 Sequel.connect(url)
+               rescue LoadError, Sequel::AdapterNotFound
+                 warn "[atlas] DATABASE_URL adapter unavailable — falling back to sqlite profile DB"
+                 sqlite_path = Profile.root(profile).join("atlas.db")
+                 Sequel.sqlite(sqlite_path.to_s)
+               end
              else
                sqlite_path = Profile.root(profile).join("atlas.db")
                Sequel.sqlite(sqlite_path.to_s)
              end
 
+        enable_postgres_json!(db)
         Atlas::Mission::MissionDb.migrate!(db)
         Atlas::Swarm::SwarmDb.migrate!(db)
       end
+
+      def enable_postgres_json!(db)
+        return unless db.respond_to?(:database_type) && db.database_type == :postgres
+        return if Sequel.respond_to?(:pg_jsonb)
+
+        require "sequel/extensions/pg_json"
+        db.extension :pg_json
+      rescue LoadError => e
+        warn "[atlas] sequel pg_json unavailable: #{e.message}"
+      end
+      module_function :enable_postgres_json!
     end
 
     module Doctor
@@ -34,12 +52,47 @@ module Atlas
       def run
         checks = [
           check_yjit,
+          check_llm_provider,
+          check_active_stubs,
           check_postgres,
           check_redis,
           check_qdrant
         ]
         checks << check_neo4j if neo4j_configured?
         checks
+      end
+
+      def check_llm_provider
+        if Atlas::Runtime::ProviderFactory.llm_configured?
+          provider = if Atlas::Runtime::ProviderFactory.openrouter_configured?
+                       "OpenRouter"
+                     else
+                       "OpenAI"
+                     end
+          Check.new(name: "llm", status: :ok, message: "#{provider} API key configured")
+        elsif Atlas::Runtime::ProviderFactory.dev_mock?
+          Check.new(name: "llm", status: :warn, message: "ATLAS_DEV_MOCK=1 — MockProvider active")
+        elsif Atlas::Runtime::ProviderFactory.require_llm?
+          Check.new(name: "llm", status: :fail, message: "ATLAS_REQUIRE_LLM=1 but no OPENROUTER/OPENAI key")
+        else
+          Check.new(name: "llm", status: :warn, message: "No LLM key — MockProvider fallback (set OPENROUTER_API_KEY)")
+        end
+      end
+
+      def check_active_stubs
+        stubs = []
+        stubs << "RunMission uses StubLlmProvider without ATLAS_DEV_MOCK" if stub_mission_risk?
+        stubs << "shell AutoApprove disabled — set ATLAS_AUTO_APPROVE=1 for solo dev" unless ENV["ATLAS_AUTO_APPROVE"] == "1"
+
+        if stubs.empty?
+          Check.new(name: "stubs", status: :ok, message: "No production stub warnings")
+        else
+          Check.new(name: "stubs", status: :warn, message: stubs.join("; "))
+        end
+      end
+
+      def stub_mission_risk?
+        !Atlas::Runtime::ProviderFactory.llm_configured? && ENV["ATLAS_DEV_MOCK"] != "1"
       end
 
       def check_yjit

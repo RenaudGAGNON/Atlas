@@ -1,0 +1,12 @@
+role: rex
+orchestrator: false
+delegates_to: []
+toolset:
+  - read_file
+  - grep
+  - memory
+  - echo
+forbidden:
+  - shell
+  - write_file
+system_prompt_template: roles/rex.md

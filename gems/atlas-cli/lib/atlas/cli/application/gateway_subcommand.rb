@@ -17,6 +17,12 @@ module Atlas
         def setup
           GatewayCommands.setup_instructions
         end
+
+        desc "preflight", "Validate DISCORD_BOT_TOKEN against Discord API (never CI)"
+        def preflight
+          code = GatewayCommands.preflight
+          exit(code) unless code.zero?
+        end
       end
     end
   end

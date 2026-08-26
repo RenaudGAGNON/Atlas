@@ -40,6 +40,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "atlas-types", "~> 0.1"
   spec.add_dependency "atlas-validator", "~> 0.1"
   spec.add_dependency "atlas-workflow", "~> 0.1"
+  spec.add_dependency "pg", "~> 1.5"
   spec.add_dependency "sequel", "~> 5.88"
   spec.add_dependency "sqlite3", "~> 2.5"
   spec.add_dependency "thor", "~> 1.3"

@@ -1,0 +1,126 @@
+# UI schema for operator Governance page (SchemaFormFactory)
+id: governance
+sections:
+  - id: policy
+    title: Policy
+    source:
+      config: policy
+    fields:
+      - path: default_decision
+        type: enum
+        label: Default decision
+        options: [allow, deny, require_approval]
+      - path: surfaces
+        type: map
+        label: Surfaces
+        keyEnum: [cli, workflow, gateway, cron, mcp, admin]
+        valueFields:
+          - path: default
+            type: enum
+            label: Default
+            options: [allow, deny, require_approval]
+      - path: capabilities
+        type: object
+        label: Capabilities
+        widget: textarea
+      - path: actions
+        type: object
+        label: Actions
+        widget: textarea
+
+  - id: guardrails
+    title: Guardrails
+    source:
+      config: guardrails
+    fields:
+      - path: guardrails.shell.deny_patterns
+        type: list
+        label: Shell deny patterns
+        itemType: string
+      - path: guardrails.shell.require_approval_patterns
+        type: list
+        label: Shell require-approval patterns
+        itemType: string
+      - path: guardrails.input.max_length
+        type: number
+        label: Input max length
+      - path: guardrails.input.deny_if_empty
+        type: boolean
+        label: Deny empty input
+      - path: guardrails.subagent.max_depth
+        type: number
+        label: Subagent max depth
+      - path: guardrails.subagent.max_per_turn
+        type: number
+        label: Subagent max per turn
+      - path: guardrails.output.max_tool_result_bytes
+        type: number
+        label: Max tool result bytes
+
+  - id: hooks
+    title: Hooks
+    source:
+      config: hooks
+    fields:
+      - path: hooks
+        type: list
+        label: Script hooks
+        itemFields:
+          - path: event
+            type: string
+            label: Event
+          - path: matcher
+            type: object
+            label: Matcher
+            widget: textarea
+          - path: run
+            type: string
+            label: Script path
+
+  - id: router
+    title: Router
+    source:
+      config: router
+    fields:
+      - path: router.default_model
+        type: string
+        label: Default model
+      - path: router.rules
+        type: list
+        label: Rules
+        itemFields:
+          - path: match
+            type: object
+            label: Match
+            widget: textarea
+          - path: model
+            type: string
+            label: Model
+      - path: router.classifier.enabled
+        type: boolean
+        label: Classifier enabled
+      - path: router.classifier.model
+        type: string
+        label: Classifier model
+      - path: router.fallback
+        type: list
+        label: Fallback models
+        itemType: string
+      - path: router.budget.max_cost_usd
+        type: number
+        label: Budget max cost USD
+      - path: router.budget.max_tokens
+        type: number
+        label: Budget max tokens
+      - path: router.budget.max_tool_calls
+        type: number
+        label: Budget max tool calls
+      - path: router.budget.max_iterations
+        type: number
+        label: Budget max iterations
+
+  - id: approvals
+    title: Approvals
+    source:
+      api: /v1/approvals
+    widget: approvals_table

@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Discord subprocess worker — loads discordrb-next and speaks JSON lines on stdin/stdout.
+# Discord subprocess worker — loads discordrb and speaks JSON lines on stdin/stdout.
 # Token is read from ENV only (never logged).
 
 require "json"
@@ -9,6 +9,14 @@ require "json"
 def emit(payload)
   $stdout.puts(JSON.generate(payload))
   $stdout.flush
+end
+
+def require_discordrb!
+  original = $stdout
+  $stdout = $stderr
+  require "discordrb"
+ensure
+  $stdout = original if original
 end
 
 def emit_slash(event, command, options: {})
@@ -22,6 +30,27 @@ def emit_slash(event, command, options: {})
   )
 end
 
+def deliver(bot, message)
+  channel_id = message[:channel_id]
+  content = message[:content].to_s
+  # Prefer REST send by ID — cache lookup fails for some DM channels.
+  bot.send_message(channel_id, content)
+rescue StandardError => e
+  emit(type: "worker_error", message: "deliver failed (#{channel_id}): #{e.class}: #{e.message}")
+end
+
+def edit_delivered(bot, message)
+  channel_id = message[:channel_id]
+  message_id = message[:message_id].to_s
+  content = message[:content].to_s
+  return emit(type: "worker_error", message: "edit_message missing ids") if channel_id.to_s.empty? || message_id.empty?
+  return emit(type: "worker_error", message: "edit_message rejected non-numeric id #{message_id}") unless message_id.match?(/\A\d+\z/)
+
+  Discordrb::API::Channel.edit_message(bot.token, channel_id, message_id, content)
+rescue StandardError => e
+  emit(type: "worker_error", message: "edit failed (#{channel_id}/#{message_id}): #{e.class}: #{e.message}")
+end
+
 def read_outbound_commands(bot)
   $stdin.each_line do |line|
     message = JSON.parse(line, symbolize_names: true)
@@ -29,16 +58,10 @@ def read_outbound_commands(bot)
     when "shutdown"
       bot.stop
       break
-    when "send_message"
-      channel = bot.channel(message[:channel_id].to_i)
-      channel&.send_message(message[:content].to_s)
-    when "reply"
-      channel = bot.channel(message[:channel_id].to_i)
-      channel&.send_message(message[:content].to_s)
+    when "send_message", "reply"
+      deliver(bot, message)
     when "edit_message"
-      channel = bot.channel(message[:channel_id].to_i)
-      msg = channel&.message(message[:message_id].to_i)
-      msg&.edit(content: message[:content].to_s)
+      edit_delivered(bot, message)
     end
   rescue JSON::ParserError => e
     emit(type: "worker_error", message: e.message)
@@ -56,20 +79,28 @@ def run_echo_worker
 end
 
 def run_discord_worker
-  require "discordrb"
+  # discordrb voice probes libsodium and `puts` a warning to stdout — that
+  # pollutes the JSON-line IPC channel. Silence stdout only during require.
+  require_discordrb!
 
   token = ENV.fetch("DISCORD_BOT_TOKEN", nil)
   abort "missing DISCORD_BOT_TOKEN" if token.nil? || token.empty?
 
-  bot = Discordrb::Bot.new(token: token)
+  # discordrb 3.8 INTENTS omits MESSAGE_CONTENT (1 << 15). Request it explicitly and
+  # skip privileged members/presences so the portal only needs Message Content Intent.
+  message_content = 1 << 15
+  intents = Discordrb::UNPRIVILEGED_INTENTS | message_content
+  bot = Discordrb::Bot.new(token: token, intents: intents, ignore_bots: true)
 
   bot.ready do |_event|
     emit(type: "ready", bot_id: bot.profile.id.to_s)
   end
 
   bot.message do |event|
-    next if event.author.bot?
+    # DM authors are Discordrb::Recipient (no #bot?); use bot_account?.
+    next if event.author.respond_to?(:bot_account?) && event.author.bot_account?
 
+    warn "[discord_worker] message_received user=#{event.author.id} dm=#{event.channel.pm?} content_len=#{event.content.to_s.length}"
     emit(
       type: "message_received",
       user_id: event.author.id.to_s,
@@ -94,6 +125,11 @@ def run_discord_worker
 
   bot.application_command(:usage) do |event|
     emit_slash(event, "usage")
+  end
+
+  bot.application_command(:team) do |event|
+    team = event.options["team"] || event.options["name"] if event.respond_to?(:options)
+    emit_slash(event, "team", options: { team: team }.compact)
   end
 
   reader = Thread.new { read_outbound_commands(bot) }

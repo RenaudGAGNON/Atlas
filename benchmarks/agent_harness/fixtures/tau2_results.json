@@ -1,0 +1,35 @@
+{
+  "info": {
+    "domain": "mock",
+    "agent_llm": "gpt-4.1",
+    "user_llm": "gpt-4.1"
+  },
+  "simulations": [
+    {
+      "id": "sim-1",
+      "task_id": "task_0",
+      "trial": 0,
+      "reward": 1.0,
+      "duration": 12.5,
+      "usage": { "total_tokens": 1800 },
+      "messages": [
+        { "role": "user", "content": "hello" },
+        { "role": "assistant", "content": "hi", "tool_calls": [{ "id": "1", "function": { "name": "lookup" } }] },
+        { "role": "tool", "content": "{}" },
+        { "role": "assistant", "content": "done" }
+      ]
+    },
+    {
+      "id": "sim-2",
+      "task_id": "task_1",
+      "trial": 0,
+      "reward": 0.0,
+      "duration": 9.0,
+      "usage": { "total_tokens": 900 },
+      "messages": [
+        { "role": "user", "content": "help" },
+        { "role": "assistant", "content": "cannot" }
+      ]
+    }
+  ]
+}

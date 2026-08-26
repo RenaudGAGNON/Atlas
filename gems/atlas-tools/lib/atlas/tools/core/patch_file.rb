@@ -16,6 +16,11 @@ module Atlas
           end
 
           execute do |path:, patch:, ctx:|
+            policy = ctx.path_policy || PathPolicy.open
+            unless policy.writable?(path, cwd: ctx.cwd)
+              next Atlas::Response.denied("write denied by guardrails: #{path}")
+            end
+
             absolute = File.expand_path(path, ctx.cwd)
             original = File.exist?(absolute) ? File.read(absolute) : ""
             patched = apply_unified_patch(original, patch)

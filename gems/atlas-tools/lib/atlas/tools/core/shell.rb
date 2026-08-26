@@ -15,7 +15,23 @@ module Atlas
           end
 
           execute do |command:, ctx:|
-            if ctx.shell_approval.approve?(command: command, context: { cwd: ctx.cwd })
+            policy = ctx.path_policy || PathPolicy.open
+            allow_hosts = ctx.allow_hosts
+            if ShellFilter.blocked?(command, allow_hosts: allow_hosts, path_policy: policy, cwd: ctx.cwd)
+              next Atlas::Response.denied("blocked command pattern: #{command}")
+            end
+
+            needs_approval = ShellFilter.requires_approval?(
+              command,
+              allow_hosts: allow_hosts,
+              path_policy: policy,
+              cwd: ctx.cwd
+            )
+            approved = ctx.shell_approval.approve?(
+              command: command,
+              context: { cwd: ctx.cwd, risky: needs_approval }
+            )
+            if approved
               output = Dir.chdir(ctx.cwd) { `#{command} 2>&1` }
               Atlas::Response.text(
                 output.strip,

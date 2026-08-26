@@ -32,6 +32,8 @@ gem "atlas-validator", path: "gems/atlas-validator"
 gem "atlas-workflow", path: "gems/atlas-workflow"
 
 gem "redis", "~> 5.4"
+gem "puma", "~> 6.5"
+gem "pg", "~> 1.5"
 
 group :development, :test do
   gem "rake", "~> 13.2"
@@ -42,3 +44,7 @@ group :development, :test do
   gem "sequel", "~> 5.88"
   gem "sqlite3", "~> 2.5"
 end
+
+gem "bubbletea", "~> 0.1.4", group: :development
+gem "lipgloss", "~> 0.2.2", group: :development
+gem "bubbles", "~> 0.1.1", group: :development

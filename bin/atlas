@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+# Prefer project Ruby when asdf shims are broken / not on PATH.
+if ! command -v ruby >/dev/null 2>&1 || ! command -v bundle >/dev/null 2>&1; then
+  for candidate in \
+    "${ASDF_DATA_DIR:-$HOME/.asdf}/installs/ruby/4.0.1/bin" \
+    "$HOME/.asdf/installs/ruby/$(tr -d '[:space:]' <"$ROOT/.ruby-version" 2>/dev/null)/bin"
+  do
+    if [[ -x "$candidate/ruby" && -x "$candidate/bundle" ]]; then
+      export PATH="$candidate:$PATH"
+      break
+    fi
+  done
+fi
+
+if ! command -v ruby >/dev/null 2>&1; then
+  echo "Ruby not found. Install Ruby $(tr -d '[:space:]' <"$ROOT/.ruby-version") (see README)." >&2
+  exit 1
+fi
+
+if ! command -v bundle >/dev/null 2>&1; then
+  echo "Bundler not found. Run: gem install bundler" >&2
+  exit 1
+fi
+
+export RUBY_YJIT_ENABLE="${RUBY_YJIT_ENABLE:-1}"
+exec bundle exec ruby "$ROOT/exe/atlas" "$@"

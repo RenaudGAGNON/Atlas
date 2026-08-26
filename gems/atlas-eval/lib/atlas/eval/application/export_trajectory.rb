@@ -50,10 +50,43 @@ module Atlas
         new(home: home).call(session_id: mission.id, steps: steps, scores: scores)
       end
 
+      # Export append-only session log (EPIC-45) to trajectory JSONL.
+      def self.from_session_log(session_id:, event_store:, home: nil, source: nil)
+        query = Atlas::Runtime::SessionLogQuery.new(event_store: event_store)
+        result = query.call(session_id: session_id, source: source)
+        raise result.failure if result.failure?
+
+        sid = session_id.to_s
+        dir = directory(home: home)
+        FileUtils.mkdir_p(dir)
+        path = File.join(dir, "#{sid}.session_log.jsonl")
+        lines = result.value![:records].map do |rec|
+          JSON.generate(
+            "session_id" => sid,
+            "seq" => rec[:seq],
+            "time" => rec[:time],
+            "source" => rec[:source],
+            "turn_id" => rec[:turn_id],
+            "payload" => stringify_nested(rec[:payload]),
+            "exported_at" => Time.now.utc.iso8601
+          )
+        end
+        File.write(path, "#{lines.join("\n")}\n")
+        path
+      end
+
       def self.tool_calls_for(step, output)
         return [] unless step.step_type.to_s == "tool"
 
         [{ "name" => step.step_id, "result" => output }]
+      end
+
+      def self.stringify_nested(value)
+        case value
+        when Hash then value.transform_keys(&:to_s).transform_values { |v| stringify_nested(v) }
+        when Array then value.map { |v| stringify_nested(v) }
+        else value
+        end
       end
 
       private

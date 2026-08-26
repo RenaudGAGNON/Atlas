@@ -1,0 +1,10 @@
+agent:
+  id: architect
+  name: Architect
+  role: architect
+  team: dev
+  soul_path: agents/architect.md
+  memory_scope: agent:architect
+  description: "Orchestrateur DEV — design et délégation"
+  enabled: true
+  bindings: []

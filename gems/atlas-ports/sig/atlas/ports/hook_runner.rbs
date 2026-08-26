@@ -1,0 +1,3 @@
+module Atlas::Ports::HookRunner
+  def emit: (event: String | Symbol, ?payload: Hash[Symbol, untyped]) -> untyped
+end

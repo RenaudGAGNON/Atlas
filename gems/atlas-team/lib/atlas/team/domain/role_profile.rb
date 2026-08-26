@@ -11,16 +11,33 @@ module Atlas
         "shell" => %w[shell:exec],
         "memory" => %w[memory:read memory:write],
         "echo" => [],
-        "todo" => []
+        "todo" => [],
+        "skill" => %w[memory:read],
+        "invoke_subagent" => [],
+        "route_to_role" => [],
+        "escalate_to_service" => []
       }.freeze
 
-      attr_reader :role, :toolset, :forbidden, :system_prompt_template
+      attr_reader :role, :toolset, :forbidden, :system_prompt_template, :orchestrator, :delegates_to
 
-      def initialize(role:, toolset: [], forbidden: [], system_prompt_template: nil)
+      def initialize(
+        role:,
+        toolset: [],
+        forbidden: [],
+        system_prompt_template: nil,
+        orchestrator: false,
+        delegates_to: []
+      )
         @role = role.to_s
         @toolset = Array(toolset).map(&:to_s)
         @forbidden = Array(forbidden).map(&:to_s)
         @system_prompt_template = system_prompt_template
+        @orchestrator = orchestrator == true
+        @delegates_to = Array(delegates_to).map(&:to_s)
+      end
+
+      def orchestrator?
+        @orchestrator
       end
 
       def allowed_tools

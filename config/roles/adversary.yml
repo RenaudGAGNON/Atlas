@@ -1,0 +1,10 @@
+role: adversary
+toolset:
+  - read_file
+  - grep
+  - memory
+  - echo
+forbidden:
+  - shell
+  - write_file
+system_prompt_template: roles/adversary.md

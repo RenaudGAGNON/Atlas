@@ -5,3 +5,14 @@ hooks: []
 tools:
   - codegraph.index
   - codegraph.query
+admin:
+  menu:
+    - id: codegraph
+      label: Codegraph
+      path: "#/plugin/codegraph"
+      icon: graph
+  api:
+    mount: /v1/plugins/codegraph
+    rack: Atlas::Plugin::Codegraph::AdminApp
+  ui:
+    panel: web_view

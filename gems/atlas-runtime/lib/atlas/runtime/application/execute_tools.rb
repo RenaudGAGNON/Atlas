@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "yaml"
+
 module Atlas
   module Runtime
     class ExecuteTools
@@ -7,19 +9,22 @@ module Atlas
 
       DEFAULT_CONCURRENCY = 5
 
-      def initialize(concurrency: DEFAULT_CONCURRENCY)
-        @concurrency = concurrency
+      def initialize(concurrency: nil, force_sequential: nil, policy_gate: nil)
+        @concurrency = resolve_concurrency(concurrency)
+        @force_sequential = resolve_sequential(force_sequential)
+        @policy_gate = policy_gate
       end
 
       def call(tool_calls:, tool_registry:)
         return success([]) if tool_calls.empty?
 
         ordered = tool_calls.each_with_index.map { |call, index| [index, call] }
+        sequential = @force_sequential || deny_parallel?(tool_calls, tool_registry)
 
-        results = if async_available?
-                    execute_parallel(ordered, tool_registry)
-                  else
+        results = if sequential || !async_available?
                     execute_sequential(ordered, tool_registry)
+                  else
+                    execute_parallel(ordered, tool_registry)
                   end
 
         success(results.sort_by { |entry| entry[:index] }.map { |entry| entry.except(:index) })
@@ -31,7 +36,60 @@ module Atlas
         defined?(Async::Semaphore)
       end
 
+      def concurrency
+        @concurrency
+      end
+
+      def force_sequential?
+        @force_sequential
+      end
+
       private
+
+      def resolve_concurrency(override)
+        return override.to_i if override && override.to_i.positive?
+
+        env = ENV.fetch("ATLAS_TOOLS_CONCURRENCY", nil)
+        return env.to_i if env && env.to_i.positive?
+
+        yaml = yaml_tools_config[:concurrency] || yaml_tools_config["concurrency"]
+        return yaml.to_i if yaml && yaml.to_i.positive?
+
+        DEFAULT_CONCURRENCY
+      end
+
+      def resolve_sequential(override)
+        return !!override unless override.nil?
+
+        env = ENV.fetch("ATLAS_TOOLS_SEQUENTIAL", nil)
+        return true if env == "1" || env.to_s.casecmp("true").zero?
+
+        yaml = yaml_tools_config[:sequential] || yaml_tools_config["sequential"]
+        !!yaml
+      end
+
+      def yaml_tools_config
+        @yaml_tools_config ||= begin
+          path = File.expand_path("../../../../../../config/atlas.yml", __dir__)
+          return {} unless File.file?(path)
+
+          raw = YAML.safe_load_file(path, symbolize_names: true) || {}
+          raw[:tools] || raw["tools"] || {}
+        rescue StandardError
+          {}
+        end
+      end
+
+      def deny_parallel?(tool_calls, tool_registry)
+        gate = @policy_gate || tool_registry&.policy_gate
+        return false unless gate.respond_to?(:parallel_allowed?)
+
+        caps = tool_calls.flat_map do |call|
+          definition = tool_registry&.definition_for(call[:name] || call["name"])
+          Array(definition&.capabilities)
+        end
+        !gate.parallel_allowed?(capabilities: caps)
+      end
 
       def execute_sequential(ordered, tool_registry)
         ordered.map do |index, call|

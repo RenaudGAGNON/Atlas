@@ -1,0 +1,13 @@
+module Atlas::Ports::ConversationStore
+  def find_or_create_thread!: (surface: String | Symbol, user_id: String, channel_id: String, ?session_id: String | nil, ?team: String | nil, ?role: String | nil, ?model: String | nil, ?title: String | nil) -> Hash[Symbol, untyped]
+  def get_thread: (String) -> Hash[Symbol, untyped]?
+  def list_threads: (?surface: String | nil, ?channel_id: String | nil, ?user_id: String | nil, ?team: String | nil, ?role: String | nil, ?status: String, ?limit: Integer) -> Array[Hash[Symbol, untyped]]
+  def load_conversation: (String) -> untyped
+  def append_message!: (thread_id: String, role: String | Symbol, content: String, ?turn_id: String | nil, ?channel_message_id: String | nil) -> Hash[Symbol, untyped]
+  def list_messages: (String) -> Array[Hash[Symbol, untyped]]
+  def attach_artifact!: (thread_id: String, kind: String | Symbol, ?payload: Hash[untyped, untyped], ?anchor_message_id: String | nil) -> Hash[Symbol, untyped]
+  def list_artifacts: (String) -> Array[Hash[Symbol, untyped]]
+  def archive_thread!: (String) -> void
+  def update_thread!: (String, **untyped) -> Hash[Symbol, untyped]
+  def trim_messages_before!: (thread_id: String, ?keep_from_message_id: String | nil, ?keep_last: Integer) -> void
+end

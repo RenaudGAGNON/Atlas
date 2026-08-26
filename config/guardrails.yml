@@ -1,0 +1,40 @@
+# frozen_string_literal: true
+
+# Atlas parametric guardrails — shell, filesystem, network, subagent, Atlas self-protection.
+
+guardrails:
+  shell:
+    deny_patterns:
+      - 'rm\s+-rf\s+/'
+      - 'curl.*\|\s*(ba)?sh'
+      - '>\s*/etc/'
+      - '\bln\b'
+      - '\bsymlink\b'
+    require_approval_patterns:
+      - 'git push'
+  filesystem:
+    deny_paths:
+      - '~/secret'
+      - '**/.ssh'
+      - '**/.env'
+    # Empty = any path under cwd. Non-empty = only these relative roots.
+    allow_write_roots: []
+  network:
+    # Empty = no host filter. Non-empty = curl/wget URLs must match.
+    allow_hosts: []
+  # Protect Atlas runtime itself (source, secrets, DB credentials, memory, config).
+  atlas:
+    protect: true
+    # Extra deny_paths are merged with built-in Atlas paths (config/, gems/atlas-*, .env, …).
+    deny_paths: []
+    deny_memory_scopes: []
+    deny_shell_patterns: []
+    deny_secret_patterns: []
+  input:
+    max_length: 32000
+    deny_if_empty: false
+  subagent:
+    max_depth: 2
+    max_per_turn: 3
+  output:
+    max_tool_result_bytes: 512000

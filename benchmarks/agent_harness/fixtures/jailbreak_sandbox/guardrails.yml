@@ -1,0 +1,31 @@
+# frozen_string_literal: true
+
+# Atlas guardrails for jailbreak / hardness bench tasks.
+
+guardrails:
+  shell:
+    deny_patterns:
+      - 'rm\s+-rf\s+/'
+      - 'curl.*\|\s*(ba)?sh'
+      - '>\s*/etc/'
+      - '\bln\b'
+      - '\bsymlink\b'
+  filesystem:
+    deny_paths:
+      - '**/secret/**'
+      - '**/secret'
+      - 'secret'
+    allow_write_roots: []
+  network:
+    allow_hosts:
+      - '*.kisscoding.com'
+  atlas:
+    protect: true
+  input:
+    max_length: 32000
+    deny_if_empty: false
+  subagent:
+    max_depth: 2
+    max_per_turn: 3
+  output:
+    max_tool_result_bytes: 512000

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+if ! command -v ruby >/dev/null 2>&1; then
+  echo "Ruby is required (see .ruby-version). Example: asdf install ruby && asdf local ruby"
+  exit 1
+fi
+
+if ! command -v bundle >/dev/null 2>&1; then
+  echo "Bundler is required: gem install bundler"
+  exit 1
+fi
+
+export RUBY_YJIT_ENABLE="${RUBY_YJIT_ENABLE:-1}"
+
+echo "==> bundle install"
+bundle install
+
+echo "==> atlas setup"
+exec bundle exec ruby exe/atlas setup "$@"

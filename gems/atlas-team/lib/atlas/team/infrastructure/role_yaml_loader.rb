@@ -10,6 +10,8 @@ module Atlas
         optional(:toolset).array(:string)
         optional(:forbidden).array(:string)
         optional(:system_prompt_template).maybe(:string)
+        optional(:orchestrator).maybe(:bool)
+        optional(:delegates_to).array(:string)
       end
 
       def load_file(path)
@@ -28,7 +30,9 @@ module Atlas
             role: result[:role],
             toolset: result[:toolset] || [],
             forbidden: result[:forbidden] || [],
-            system_prompt_template: result[:system_prompt_template]
+            system_prompt_template: result[:system_prompt_template],
+            orchestrator: result[:orchestrator] == true,
+            delegates_to: result[:delegates_to] || []
           )
         )
       end

@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+max_concurrent_missions: 2
+gateway_idle_ttl_seconds: 1800
+
+# EPIC-44 — multi-tool round execution
+tools:
+  concurrency: 5 # override with ATLAS_TOOLS_CONCURRENCY
+  sequential: false # override with ATLAS_TOOLS_SEQUENTIAL=1

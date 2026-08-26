@@ -13,10 +13,16 @@ module Atlas
 
       DEFAULT_BASE_URL = "https://api.openai.com/v1"
 
-      def initialize(api_key: ENV.fetch("OPENAI_API_KEY", nil), base_url: DEFAULT_BASE_URL, transport: nil)
+      def initialize(
+        api_key: ENV.fetch("OPENAI_API_KEY", nil),
+        base_url: DEFAULT_BASE_URL,
+        transport: nil,
+        extra_headers: {}
+      )
         @api_key = api_key
         @base_url = base_url
         @transport = transport
+        @extra_headers = extra_headers || {}
         @active_requests = {}
       end
 
@@ -26,14 +32,23 @@ module Atlas
         guarded = wrap_delta(request_id, on_delta)
         guarded.call({ type: :request_id, request_id: request_id })
 
-        return offline_stub(model: model, request_id: request_id, &guarded) if @api_key.nil? || @api_key.empty?
+        if @api_key.nil? || @api_key.empty?
+          return offline_stub(model: model, request_id: request_id, &guarded) if ProviderFactory.dev_mock?
+
+          raise Atlas::Runtime::Error, "LLM API key missing for provider #{@base_url}"
+        end
 
         payload = {
           model: model,
           messages: openai_messages(messages),
           stream: stream
         }
-        payload[:tools] = openai_tools(tools) unless Array(tools).empty?
+        payload[:stream_options] = { include_usage: true } if stream
+        unless Array(tools).empty?
+          payload[:tools] = openai_tools(tools)
+          # OpenAI / OpenRouter: allow N tool_calls in one assistant message (EPIC-44).
+          payload[:parallel_tool_calls] = true
+        end
 
         result = invoke_transport(payload, stream, request_id, &guarded)
         raise InterruptTurnError, "stream cancelled" unless stream_active?(request_id)
@@ -54,7 +69,16 @@ module Atlas
       private
 
       def transport
-        @transport || method(:http_transport)
+        @transport || default_transport
+      end
+
+      def default_transport
+        if AsyncHttpTransport.available?
+          registry = @active_requests
+          AsyncHttpTransport.new(cancel_registry: registry).method(:call)
+        else
+          method(:http_transport)
+        end
       end
 
       def wrap_delta(request_id, on_delta)
@@ -70,18 +94,15 @@ module Atlas
       end
 
       def invoke_transport(payload, stream, request_id, &)
-        if @transport
-          @transport.call(payload: payload, stream: stream, api_key: @api_key, base_url: @base_url, &)
-        else
-          http_transport(
-            payload: payload,
-            stream: stream,
-            api_key: @api_key,
-            base_url: @base_url,
-            request_id: request_id,
-            &
-          )
-        end
+        transport.call(
+          payload: payload,
+          stream: stream,
+          api_key: @api_key,
+          base_url: @base_url,
+          request_id: request_id,
+          extra_headers: @extra_headers,
+          &
+        )
       end
 
       def offline_stub(model:, request_id:, &)
@@ -110,7 +131,7 @@ module Atlas
         end
       end
 
-      def http_transport(payload:, stream:, api_key:, base_url:, request_id: nil, &on_delta)
+      def http_transport(payload:, stream:, api_key:, base_url:, request_id: nil, extra_headers: {}, &on_delta)
         uri = URI.parse("#{base_url.to_s.chomp('/')}/chat/completions")
         http = Net::HTTP.new(uri.host, uri.port)
         http.use_ssl = uri.scheme == "https"
@@ -118,6 +139,7 @@ module Atlas
         request = Net::HTTP::Post.new(uri)
         request["Authorization"] = "Bearer #{api_key}"
         request["Content-Type"] = "application/json"
+        Array(extra_headers).each { |key, value| request[key.to_s] = value.to_s }
         request.body = payload.to_json
 
         if stream
@@ -137,19 +159,18 @@ module Atlas
         content = message["content"].to_s
         tool_calls = Array(message["tool_calls"]).map { |call| normalize_tool_call(call) }
         on_delta&.call({ type: :content, text: content }) unless content.empty?
-        { content: content, tool_calls: tool_calls }
+        { content: content, tool_calls: tool_calls, usage: body["usage"] }
       end
 
       def parse_sse_response(http, request, request_id: nil, &on_delta)
-        content = +""
-        tool_calls = []
-        buffer = +""
+        parser = SseToolCallParser.new
 
         http.request(request) do |response|
           unless response.is_a?(Net::HTTPSuccess)
             raise Atlas::Runtime::Error, "OpenAI HTTP #{response.code}: #{response.body}"
           end
 
+          buffer = +""
           response.read_body do |chunk|
             raise InterruptTurnError, "stream cancelled" if request_id && !stream_active?(request_id)
 
@@ -162,30 +183,29 @@ module Atlas
               data = line.delete_prefix("data:").strip
               break if data == "[DONE]"
 
-              delta = JSON.parse(data)
-              piece = delta.dig("choices", 0, "delta") || {}
-              text = piece["content"].to_s
-              unless text.empty?
-                content << text
-                on_delta&.call({ type: :content, text: text })
-              end
-              Array(piece["tool_calls"]).each do |call|
-                tool_calls << normalize_tool_call(call)
-                on_delta&.call(delta)
-              end
+              piece = JSON.parse(data, symbolize_names: true)
+              delta = piece.dig(:choices, 0, :delta) || {}
+              text = delta[:content].to_s
+              on_delta&.call({ type: :content, text: text }) unless text.empty?
+              on_delta&.call(piece) if delta[:tool_calls]
+              parser.feed(piece)
             end
           end
         end
 
-        { content: content, tool_calls: tool_calls }
+        {
+          content: parser.content,
+          tool_calls: parser.tool_calls.map { |call| normalize_tool_call(call) },
+          usage: parser.usage
+        }
       end
 
       def normalize_tool_call(call)
         fn = call["function"] || call[:function] || {}
         {
           id: call["id"] || call[:id],
-          name: fn["name"] || fn[:name],
-          arguments: fn["arguments"] || fn[:arguments] || "{}"
+          name: fn["name"] || fn[:name] || call["name"] || call[:name],
+          arguments: fn["arguments"] || fn[:arguments] || call["arguments"] || call[:arguments] || "{}"
         }
       end
     end

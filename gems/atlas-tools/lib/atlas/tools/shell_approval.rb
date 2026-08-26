@@ -4,7 +4,7 @@ module Atlas
   module Tools
     module ShellApproval
       class AutoApprove
-        def approve?(_command:, _context: {})
+        def approve?(command:, context: {})
           true
         end
       end
@@ -20,7 +20,7 @@ module Atlas
       end
 
       class DenyAll
-        def approve?(_command:, _context: {})
+        def approve?(_command: nil, **)
           false
         end
       end

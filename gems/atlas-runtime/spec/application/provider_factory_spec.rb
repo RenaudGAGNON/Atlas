@@ -6,19 +6,43 @@ require "atlas/response"
 
 RSpec.describe Atlas::Runtime::ProviderFactory do
   it "returns OpenaiProvider when OPENAI_API_KEY is set" do
-    provider = described_class.build(api_key: "sk-test")
+    original_or = ENV["OPENROUTER_API_KEY"]
+    original_openai = ENV["OPENAI_API_KEY"]
+    ENV.delete("OPENROUTER_API_KEY")
+    ENV["OPENAI_API_KEY"] = "sk-test"
+    provider = described_class.build
     expect(provider).to be_a(Atlas::Runtime::OpenaiProvider)
+  ensure
+    ENV["OPENROUTER_API_KEY"] = original_or
+    ENV["OPENAI_API_KEY"] = original_openai
   end
 
-  it "returns MockProvider when OPENAI_API_KEY is blank" do
+  it "returns OpenaiProvider when OPENROUTER_API_KEY is set" do
+    original = ENV["OPENROUTER_API_KEY"]
+    ENV["OPENROUTER_API_KEY"] = "or-test"
+    ENV.delete("OPENAI_API_KEY")
+    provider = described_class.build
+    expect(provider).to be_a(Atlas::Runtime::OpenaiProvider)
+  ensure
+    ENV["OPENROUTER_API_KEY"] = original
+  end
+
+  it "returns MockProvider when no keys and dev mock" do
+    original_or = ENV["OPENROUTER_API_KEY"]
+    original_dev = ENV["ATLAS_DEV_MOCK"]
+    ENV.delete("OPENROUTER_API_KEY")
+    ENV["ATLAS_DEV_MOCK"] = "1"
     provider = described_class.build(api_key: "")
     expect(provider).to be_a(Atlas::Runtime::MockProvider)
+  ensure
+    ENV["OPENROUTER_API_KEY"] = original_or
+    ENV["ATLAS_DEV_MOCK"] = original_dev
   end
 end
 
 RSpec.describe Atlas::Runtime::OpenaiProvider do
   it "calls the injected transport when an API key is present" do
-    transport = lambda do |payload:, stream:, api_key:, base_url:, &block|
+    transport = lambda do |payload:, stream:, api_key:, base_url:, request_id: nil, extra_headers: {}, &block|
       block&.call({ type: :content, text: "hello" })
       { content: "hello", tool_calls: [] }
     end
@@ -30,10 +54,21 @@ RSpec.describe Atlas::Runtime::OpenaiProvider do
     expect(result[:tool_calls]).to eq([])
   end
 
-  it "uses the offline stub when no API key is set" do
+  it "raises when no API key and dev mock disabled" do
+    provider = described_class.new(api_key: nil)
+    expect do
+      provider.complete(messages: [], model: "gpt-4o-mini")
+    end.to raise_error(Atlas::Runtime::Error, /API key missing/)
+  end
+
+  it "uses the offline stub when dev mock enabled" do
+    original = ENV["ATLAS_DEV_MOCK"]
+    ENV["ATLAS_DEV_MOCK"] = "1"
     provider = described_class.new(api_key: nil)
     result = provider.complete(messages: [], model: "gpt-4o-mini")
     expect(result[:content]).to include("offline stub")
+  ensure
+    ENV["ATLAS_DEV_MOCK"] = original
   end
 end
 

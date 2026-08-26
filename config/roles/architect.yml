@@ -1,9 +1,16 @@
 role: architect
+orchestrator: true
+delegates_to:
+  - developer
+  - reviewer
 toolset:
   - read_file
   - grep
   - memory
   - echo
+  - invoke_subagent
+  - route_to_role
+  - escalate_to_service
 forbidden:
   - shell
   - write_file

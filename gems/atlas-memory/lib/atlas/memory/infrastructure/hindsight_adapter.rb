@@ -28,7 +28,15 @@ module Atlas
       end
 
       def reflect(job:)
-        post("/reflect", job) || { reflected: false, delegated: true }
+        result = post("/reflect", job)
+        return result if result
+
+        if ENV["ATLAS_REQUIRE_LLM"] == "1" || !@url.empty?
+          @logger.call(:warn, "hindsight reflect unavailable")
+          return { reflected: false, error: "hindsight_unavailable" }
+        end
+
+        { reflected: false, delegated: true }
       end
 
       private

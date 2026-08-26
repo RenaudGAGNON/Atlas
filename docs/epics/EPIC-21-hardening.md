@@ -62,32 +62,63 @@ Fermer les leftovers **testables sans secrets ni GPU** :
 
 ## Manual live checklist (Discord)
 
-Nécessite un token bot réel — **jamais en CI**, jamais commité.
+Nécessite un token bot réel — **jamais en CI**, jamais commité, jamais imprimé.
 
-1. [Discord Developer Portal](https://discord.com/developers/applications) : bot + **Message Content Intent** + DM autorisés. Inviter le bot sur un serveur de test (scope `bot` + `applications.commands`).
-2. `export DISCORD_BOT_TOKEN=...` et `export DISCORD_APPLICATION_ID=...` (voir `.env.example`).
-3. `config/gateway/discord.yml` : ajouter votre user ID dans `allowed_users` (ou pairing via `pairing_code`).
-4. Optionnel notify : `export REDIS_URL=redis://localhost:6379/0` et `export DISCORD_NOTIFY_CHANNEL=<channel_id>`.
-5. `RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas gateway setup` — vérifier le template + intents.
-6. `RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas gateway start` — stderr : `Discord slash commands registered` (si APPLICATION_ID) puis `Discord gateway ready`.
-7. DM le bot → réponse (MockProvider en dev). Pairing : user inconnu → instructions uniquement.
-8. Slash `/new`, `/model`, `/usage`, `/stop` (interrompt le tour actif).
-9. Autre terminal, avec gateway + Redis : `bundle exec ruby exe/atlas workflow run examples/workflows/gmail_triage.yml` → message mission completed sur le channel.
-10. Sans token : `bundle exec rspec` reste vert (register skip + HTTP mock).
+### A. Portal + secrets
 
-Script manuel (même registrar) :
+1. [Discord Developer Portal](https://discord.com/developers/applications) : créer une application + un bot.
+2. Privileged Gateway Intents : **Message Content Intent** ON. Server Members n'est **pas** requis (le worker demande `UNPRIVILEGED | MESSAGE_CONTENT`).
+3. OAuth2 URL Generator : scopes `bot` + `applications.commands`, permission Send Messages. Inviter sur un serveur de test. Le bot doit partager un serveur avec vous pour accepter un DM.
+4. Copier `.env.example` → `.env` (gitignoré). Renseigner `DISCORD_BOT_TOKEN` et `DISCORD_APPLICATION_ID` (onglet General Information / Bot). Jamais committer `.env`.
+
+### B. Preflight token (automatisable)
 
 ```bash
-export DISCORD_BOT_TOKEN=...
-export DISCORD_APPLICATION_ID=...
+# charge .env s'il existe sans écraser un ENV déjà posé
+RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas gateway preflight
+# équivalent :
+# bundle exec ruby scripts/discord_live_preflight.rb
+```
+
+Attendu : `Discord token OK — bot <name> (<id>)`. Le token n'apparaît jamais. Sans token → exit 1, CI n'appelle pas cette commande.
+
+Optionnel : enregistrer les slash sans démarrer le gateway :
+
+```bash
 bundle exec ruby scripts/register_discord_slash_commands.rb
 ```
+
+### C. Allowlist / pairing
+
+5. Discord → User Settings → Advanced → Developer Mode. Clic droit sur votre avatar → Copy User ID.
+6. Soit ajouter l'ID dans `allowed_users` de `config/gateway/discord.yml` et redémarrer, soit DM le `pairing_code` (défaut `ATLAS-PAIR`) : pairing **en mémoire** pour ce process ; persister via `allowed_users`.
+
+### D. Gateway live
+
+7. `RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas gateway setup` — template + intents.
+8. `RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas gateway start` — stderr : `Discord slash commands registered: new, model, stop, usage` (si APPLICATION_ID) puis `Discord gateway ready`.
+9. DM depuis un user **inconnu** → instructions de pairing uniquement (pas de RunTurn).
+10. DM `ATLAS-PAIR` → `Paired for this process…`. Puis un vrai message → MockProvider `Atlas gateway reply.` (ou le LLM si `OPENAI_API_KEY`).
+11. Slash `/new`, `/model <name>`, `/usage`. `/stop` interrompt un tour **actif** ; avec MockProvider la réponse est instantanée → souvent `No active turn to interrupt` (couvert par spec).
+12. Optionnel notify : `REDIS_URL` + `DISCORD_NOTIFY_CHANNEL` (Copy Channel ID). Autre terminal, gateway toujours up :
+
+```bash
+bundle exec ruby exe/atlas workflow run examples/workflows/gmail_triage.yml
+```
+
+Attendu : message mission completed sur le channel.
+
+13. Tuer le PID `discord_worker` → le bridge respawn (max 3). Logs : `Discord worker exited`.
+14. Sans token : `bundle exec rspec` reste vert (preflight / register mockés, jamais d'appel Discord en CI).
 
 ## CLI / démo (sans secrets)
 
 ```bash
 # Discord setup (pas de token requis)
 RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas gateway setup
+
+# Discord live preflight (token requis — jamais CI)
+# RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas gateway preflight
 
 # MCP HTTP — config exemple dans config/mcp.yml (commenté)
 RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas mcp list
@@ -102,18 +133,20 @@ RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas swarm status
 - [x] Slash register optionnel au `gateway start` (mock HTTP, skip sans token)
 - [x] Mission complete → protocole `send_message`
 - [x] Checklist live Discord (intents, pairing, /stop, notify)
+- [x] `atlas gateway preflight` + script (GET `/users/@me`, jamais CI)
+- [x] Pairing code → allowlist in-memory (persist via `allowed_users`)
 - [x] MCP `transport: http` + spec WEBrick + bearer
 - [x] OAuth interactif toujours rejeté
 - [x] Heartbeat TTL + claim refusé + status stale
 - [x] Doc : same-host only
-- [ ] E2E Discord live (token utilisateur)
+- [ ] E2E Discord live (humain + token : DM / slash / notify — hors CI)
 - [ ] Atropos GPU, OAuth MCP interactif, Admin React, Swarm multi-hôtes
 
 ## Livré vs Restant
 
-**Livré** : chemin Discord complet *quand les env sont posées* ; MCP HTTP JSON-RPC ; expiry heartbeat Swarm lite.
+**Livré** : chemin Discord complet *quand les env sont posées* ; preflight token ; pairing in-memory ; MCP HTTP JSON-RPC ; expiry heartbeat Swarm lite.
 
-**Restant (honnête)** : E2E Discord live, Atropos GPU, dance OAuth MCP, Admin React SPA, discovery flotte — P3, [index](README.md#reste-à-faire).
+**Restant (honnête)** : passage humain des DM/slash/notify (token opérateur), Atropos GPU, dance OAuth MCP, Admin React SPA, discovery flotte — P3, [index](README.md#reste-à-faire).
 
 ## Références
 

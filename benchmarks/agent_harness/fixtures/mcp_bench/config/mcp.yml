@@ -1,0 +1,6 @@
+servers:
+  - name: bench
+    transport: stdio
+    command: ruby
+    args:
+      - tools/mcp_server.rb

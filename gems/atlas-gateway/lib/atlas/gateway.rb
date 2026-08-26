@@ -8,6 +8,7 @@ require "atlas/runtime"
 require "atlas/tools"
 require "atlas/context"
 require "atlas/supervisor"
+require "atlas/team"
 
 module Atlas
   module Gateway

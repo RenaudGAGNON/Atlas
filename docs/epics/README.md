@@ -4,9 +4,9 @@ Index des epics du plan Atlas Agent OS.
 
 Le cœur produit est **Teams + Workflow**. BMAD n'est pas le moteur : c'est un template de la Team DEV (`review` / `on_reject` dans `code_issue`, ou mission `examples/missions/oauth.yml`).
 
-**M1 et M2 sont atteints** (2026-08-18). **P2-slice 15–22 est clos** (même date). **P3-slice 23–25 est clos** (même date). Il ne reste plus de story P0/P1 ouverte dans le code ; le backlog ci-dessous est volontairement **P3 / hors scope produit** (secrets, GPU, SPA, flotte).
+**M1 et M2 sont atteints** (2026-08-18). **P2-slice 15–22 est clos** (même date). **P3-slice 23–25 est clos** (2026-08-18). **P3-slice 26–33 est clos** (2026-08-20). Il ne reste plus de story P0/P1 ouverte dans le code ; le backlog ci-dessous est volontairement **P3 / hors scope produit** (secrets, GPU, SPA, flotte).
 
-Suite de tests de référence : **232 examples, 0 failure** (2 pending : RSS opt-in, Qdrant live opt-in).
+Suite de tests de référence : **243 examples, 0 failure** (2 pending : RSS opt-in, Qdrant live opt-in).
 
 ## Jalons
 
@@ -16,7 +16,18 @@ Suite de tests de référence : **232 examples, 0 failure** (2 pending : RSS opt
 | **M2** | EPIC-07 … EPIC-12, EPIC-14 | **Atteint** — 2026-08-18 | Supervisor, Hindsight, validator/eval, router, Discord gateway, plugins, Teams |
 | **P2-slice** | EPIC-15 … EPIC-22 | **Clos** — 2026-08-18 | Codegraph, MCP, adapters, Neo4j, export Atropos, admin Ruby, Swarm lite, Discord live-ready, early-stop |
 | **P3-slice** | EPIC-23 … EPIC-25 | **Clos** — 2026-08-18 | Qdrant HTTP + RRF, summarize LLM opt-in, classifier router opt-in |
-| **P3 / hors scope** | (pas d'epic ouvert) | **Backlog** | Voir [Reste à faire](#reste-à-faire) |
+| **P3-slice** | EPIC-26 … EPIC-33 | **Clos** — 2026-08-20 | OpenRouter, policy, skills, budgets/replay, delegation, cron/queue, MCP serve, packing/gateway idle |
+| **P3-slice** | EPIC-34 … EPIC-38 | **Clos** — 2026-08-20 | Hooks, guardrails, tracing, subagents/handoffs, hiérarchie org + Discord |
+| **P3-slice** | EPIC-39 | **Clos** — 2026-08-21 | Plugin platform : ports canal, Boot.for, hooks unifiés, spans multi-niveaux |
+| **P3-slice** | EPIC-40 | **Clos** — 2026-08-21 | Improvement loop : metrics, advisor, apply borné |
+| **P3-slice** | EPIC-41 | **Clos** — 2026-08-21 | Weekly REX agent → rapport MD → PR |
+| **P3-slice** | EPIC-42 | **Clos** — 2026-08-22 | Privacy redaction (`pre_llm_call`) + UI rules |
+| **P3-slice** | EPIC-43 | **Clos** — 2026-08-25 | RSI bounded : Self-Harness, Reflexion, adversary gate |
+| **P3-slice** | EPIC-46 | **Clos** — 2026-08-26 | Tool/Plugin Promotion Gate : stage, validate, promote |
+| **P3-slice** | EPIC-47 | **Clos** — 2026-08-26 | Agents first-class : soul, mémoire, bindings |
+| **P3-slice** | EPIC-44 | **Clos** — 2026-08-26 | Multi-tool round : parallel_tool_calls, tool_round spans, harness |
+| **P3-slice** | EPIC-45 | **Clos** — 2026-08-26 | Session log complet : SessionLogRecorded, CLI, Operator Trajectory |
+| **P3 / hors scope** | — | — | Backlog secrets/GPU/SPA fleets — [Reste à faire](#reste-à-faire) |
 
 ## Vue d'ensemble
 
@@ -48,10 +59,46 @@ Suite de tests de référence : **232 examples, 0 failure** (2 pending : RSS opt
 | [EPIC-23](EPIC-23-qdrant-http.md) | Qdrant HTTP + recall hybride RRF | P3 | P3 | Done P3-slice | `atlas-memory` | EPIC-02, EPIC-22 |
 | [EPIC-24](EPIC-24-llm-summarize.md) | Summarize LLM optionnel | P3 | P3 | Done P3-slice | `atlas-context`, `atlas-supervisor`, `atlas-cli` | EPIC-04, EPIC-10, EPIC-22 |
 | [EPIC-25](EPIC-25-router-classifier.md) | Classifier LLM opt-in | P3 | P3 | Done P3-slice | `atlas-router`, `atlas-supervisor` | EPIC-10 |
+| [EPIC-26](EPIC-26-openrouter-async.md) | OpenRouter + async-http + fallback | P3 | P3 | Done P3-slice | `atlas-runtime`, `atlas-router`, `atlas-supervisor` | EPIC-01, EPIC-10 |
+| [EPIC-27](EPIC-27-policy-gate.md) | Policy gate + durable approval | P3 | P3 | Done P3-slice | `atlas-tools`, `atlas-supervisor`, `atlas-cli` | EPIC-05, EPIC-07 |
+| [EPIC-28](EPIC-28-skills-context.md) | Skills + context files | P3 | P3 | Done P3-slice | `atlas-context`, `atlas-tools` | EPIC-04, EPIC-27 |
+| [EPIC-29](EPIC-29-budget-replay.md) | Budget objet + replay + bench | P3 | P3 | Done P3-slice | `atlas-types`, `atlas-runtime`, `atlas-supervisor`, `atlas-cli` | EPIC-01, EPIC-07 |
+| [EPIC-30](EPIC-30-delegation.md) | Delegation parallel + RunMission réel | P3 | P3 | Done P3-slice | `atlas-workflow`, `atlas-supervisor`, `atlas-runtime` | EPIC-07, EPIC-13 |
+| [EPIC-31](EPIC-31-cron-queue.md) | Cron scheduler + MissionQueue | P3 | P3 | Done P3-slice | `atlas-supervisor`, `atlas-cli` | EPIC-07, EPIC-13 |
+| [EPIC-32](EPIC-32-mcp-shell.md) | MCP serveur + shell filter | P3 | P3 | Done P3-slice | `atlas-mcp`, `atlas-tools`, `atlas-cli` | EPIC-15, EPIC-27 |
+| [EPIC-33](EPIC-33-packing-compress.md) | Packing adaptatif + gateway idle | P3 | P3 | Done P3-slice | `atlas-context`, `atlas-gateway` | EPIC-04, EPIC-28 |
+| [EPIC-34](EPIC-34-hooks.md) | Lifecycle hooks | P3 | P3 | Done P3-slice | `atlas-ports`, `atlas-tools`, `atlas-runtime` | EPIC-05, EPIC-01 |
+| [EPIC-35](EPIC-35-subagents.md) | Subagents + handoffs | P3 | P3 | Done P3-slice | `atlas-supervisor`, `atlas-runtime` | EPIC-34, EPIC-14, EPIC-07 |
+| [EPIC-36](EPIC-36-org-hierarchy.md) | Hiérarchie org + Discord | P3 | P3 | Done P3-slice | `atlas-team`, `atlas-gateway`, `atlas-cli` | EPIC-35, EPIC-11, EPIC-14 |
+| [EPIC-37](EPIC-37-guardrails.md) | Parametric guardrails | P3 | P3 | Done P3-slice | `atlas-tools` | EPIC-27, EPIC-32 |
+| [EPIC-38](EPIC-38-tracing.md) | Tracing minimum | P3 | P3 | Done P3-slice | `atlas-runtime`, `atlas-cli` | EPIC-29, EPIC-01 |
+| [EPIC-39](EPIC-39-plugin-platform.md) | Plugin platform (canaux, boot, obs) | P3 | P3 | **Done** — 2026-08-21 | `atlas-ports`, `atlas-plugins`, `atlas-gateway`, … | EPIC-11, 12, 27, 34, 37, 38 |
+| [EPIC-40](EPIC-40-improvement-loop.md) | Boucle d'amélioration continue | P3 | P3 | **Done** — 2026-08-21 | `atlas-runtime`, `atlas-supervisor`, `atlas-cli`, … | EPIC-38, 29, 39 |
+| [EPIC-41](EPIC-41-weekly-rex.md) | Weekly REX → rapport → PR | P3 | P3 | **Done** — 2026-08-21 | `atlas-supervisor`, `atlas-cli`, `atlas-tools` | EPIC-40, 31, 14 |
+| [EPIC-42](EPIC-42-privacy.md) | Privacy redaction pre_llm_call | P3 | P3 | **Done** — 2026-08-22 | `atlas-runtime`, `atlas-admin`, `atlas-supervisor` | EPIC-34, 19, 01 |
+| [EPIC-43](EPIC-43-rsi-self-harness.md) | RSI bounded (Self-Harness) | P3 | P3 | **Done** — 2026-08-25 | `atlas-supervisor`, `atlas-cli`, … | EPIC-40, 38, 28, 34, 41 |
+| [EPIC-46](EPIC-46-tool-promotion-gate.md) | Tool/Plugin Promotion Gate | P3 | P3 | **Done** — 2026-08-26 | `atlas-supervisor`, `atlas-cli`, `atlas-context` | EPIC-40, 43, 39, 34 |
+| [EPIC-47](EPIC-47-agents.md) | Agents (soul, memory, bindings) | P3 | P3 | **Done** — 2026-08-26 | `atlas-team`, `atlas-gateway`, `atlas-admin` | EPIC-14, 11, 08, 19 |
+| [EPIC-44](EPIC-44-multi-tool-round.md) | Multiples tools dans un round | P3 | P3 | **Done** — 2026-08-26 | `atlas-runtime`, `atlas-tools`, `atlas-cli` | EPIC-01, 05, 38 |
+| [EPIC-45](EPIC-45-session-log-complet.md) | Session log complet (trajectory) | P3 | P3 | **Done** — 2026-08-26 | `atlas-runtime`, `atlas-eval`, `atlas-admin`, … | EPIC-16, 29, 38, 28, 42 |
+| [EPIC-48](EPIC-48-memory-retention.md) | Mémoire efficace : TTL, decay, multi-scope recall | P3 | P3 | **Backlog** | `atlas-memory`, `atlas-supervisor`, `atlas-cli` | EPIC-02, 08, 23, 47 |
 
 ## Reste à faire
 
-Aucune epic P0/P1/P2 ouverte. **P3-slice 23–25 est livré** (Qdrant HTTP, summarize/classifier opt-in). Le reste est **P3** (besoin d'un token, d'un GPU, d'une SPA, ou d'une flotte).
+Aucune epic P0/P1/P2 ouverte. **P3-slice 23–47 + EPIC-44/45** livrés (parity DeepSeek Harness session log + multi-tool). Prochaine epic mémoire : [EPIC-48](EPIC-48-memory-retention.md) (TTL/decay mesurable). Voir [deepseek-harness-parity.md](../deepseek-harness-parity.md) pour les candidats restants (Code Mode, sandbox OS, …).
+
+### P3 — mémoire & efficacité
+
+| Epic | Objectif | Statut |
+|------|----------|--------|
+| [EPIC-48](EPIC-48-memory-retention.md) | TTL 6 mois, decay, prune, recall multi-scope | **Backlog** |
+
+### P3 — parity harness
+
+| Epic | Objectif | Statut |
+|------|----------|--------|
+| [EPIC-44](EPIC-44-multi-tool-round.md) | N tool calls / round LLM | **Done** |
+| [EPIC-45](EPIC-45-session-log-complet.md) | Log append-only trajectory | **Done** |
 
 ### P3 — nécessite secrets, GPU, ou un produit distinct
 
@@ -60,29 +107,35 @@ Aucune epic P0/P1/P2 ouverte. **P3-slice 23–25 est livré** (Qdrant HTTP, summ
 | **E2E Discord live** | Chemin live-ready livré (EPIC-11 + 21) ; pas de test CI sans bot | `DISCORD_BOT_TOKEN` + `DISCORD_APPLICATION_ID` + intents |
 | **OAuth MCP interactif** | Bearer + rejet `:MCP_OAUTH_UNSUPPORTED` (EPIC-15/19) | Serveur d'autorisation OAuth (hors thèse Agent OS) |
 | **Atropos GPU / boucle RL** | Export JSONL seulement (EPIC-18) | GPU + pipeline Atropos externe |
-| **Admin React SPA** | UI opérateur Ruby/WEBrick volontaire (EPIC-19) | Décision produit de reprendre un clone Hermes Admin |
+| **Admin React SPA** | Operator platform livré (`atlas-admin` /v1 + SPA + plugin mounts) — voir [operator-api.md](../operator-api.md) | Étendre panels plugins / Vite shell optionnel |
 | **Swarm multi-hôtes / discovery** | Swarm lite same-host (EPIC-20/21) | UDP/mDNS ou bus multi-processus dédié |
 | **API Gmail réelle** | Maildir fixture + stub live (EPIC-16) | OAuth Google |
 | **Indexeurs codegraph polyglottes** | Ruby Ripper seulement (EPIC-15) | Parsers TS/Python/Go |
 | **Planner LLM (DAG dynamique)** | DAG YAML validé par le moteur (EPIC-13) | Hors thèse « le moteur décide du processus » |
-| **Telegram / Slack / voice** | Discord texte only (EPIC-11) | Surfaces messaging additionnelles |
-| **OpenTelemetry** | JSON logs structurés | Stack obs dédiée |
+| **Telegram / Slack / voice** | Discord texte only (EPIC-11) ; plateforme canaux = [EPIC-39](EPIC-39-plugin-platform.md) | Gems `atlas-gateway-*` après EPIC-39 |
+| **OpenTelemetry** | JSON logs + spans `runtime_events` (EPIC-38) ; port exporter stub = [EPIC-39](EPIC-39-plugin-platform.md) | Stack obs dédiée / export OTel |
 
 ### Stubs / limites connues (pas des epics)
 
 | Zone | État actuel |
 |------|-------------|
-| Hindsight | Adapter HTTP + fallback Sequel ; pas de service Hindsight self-hosted dans Compose |
+| LLM prod | OpenRouter prioritaire ; `MockProvider` seulement si `ATLAS_DEV_MOCK=1` ou pas de clé ; `atlas doctor` section stubs |
+| Hindsight | Adapter HTTP + fallback Sequel ; reflect fail explicite si service down en prod |
 | Qdrant | Client HTTP points + RRF ; dégradation FTS si down ; live skip sauf `ATLAS_LIVE_QDRANT=1` |
+| Marketing loop | Fixtures déterministes `content_publish_loop` — tag `demo:` |
+| Gmail live | Maildir fixture + stub live documenté hors scope OAuth |
 | RuboCop | Offenses metrics préexistantes, non mass-corrigées |
-| RSS 100 fibers | Spec pending sauf `ATLAS_STRICT_FIBER_RSS=1` |
+| RSS 100 fibers | Spec pending sauf `ATLAS_STRICT_FIBER_RSS=1` ; bench 50 streams dans `benchmarks/fiber_stream_bench.rb` |
 | Reload tools | Redis PUB/SUB + clear registry ; pas un Zeitwerk unload complet |
+| Cron | `due?` minimal (tick 60s) — pas de parser cron complet |
 
 ### Prochaine action possible (si on force P3)
 
-1. Checklist Discord live manuelle (token utilisateur) — pas de nouvelle gem
-2. Client Qdrant live (`ATLAS_LIVE_QDRANT=1`) si le service Compose profile `optional` est up
-3. Commit git du monorepo (jamais fait automatiquement)
+1. Explorer les candidats [parity DSH](../deepseek-harness-parity.md) (Code Mode, sandbox, fork session)
+2. Passer la [checklist Discord live](EPIC-21-hardening.md) avec un token opérateur (`atlas gateway preflight` puis DM/slash)
+3. Lancer un REX : `atlas rex weekly --dry-run` — [docs/weekly-rex.md](../weekly-rex.md)
+4. Exercer la boucle session : `atlas improve metrics|analyze` — [docs/improvement-loop.md](../improvement-loop.md)
+5. Commit git du monorepo (jamais fait automatiquement)
 
 ## Gems livrées (24)
 
@@ -123,6 +176,22 @@ EPIC-04 ── EPIC-24
 EPIC-10 ── EPIC-24
 EPIC-22 ── EPIC-24
 EPIC-10 ── EPIC-25
+EPIC-01 ── EPIC-26 ── EPIC-30
+EPIC-05 ── EPIC-27 ── EPIC-28 ── EPIC-32
+EPIC-04 ── EPIC-28 ── EPIC-33
+EPIC-07 ── EPIC-29 ── EPIC-30 ── EPIC-31
+EPIC-15 ── EPIC-32
+EPIC-11 ── EPIC-33
+EPIC-05 ── EPIC-34 ── EPIC-35 ── EPIC-36
+EPIC-27 ── EPIC-37
+EPIC-29 ── EPIC-38
+EPIC-11 + EPIC-12 + EPIC-27 + EPIC-34 + EPIC-37 + EPIC-38 ── EPIC-39
+EPIC-38 + EPIC-29 + EPIC-39 ── EPIC-40
+EPIC-40 + EPIC-31 + EPIC-14 ── EPIC-41
+EPIC-40 + EPIC-38 + EPIC-28 + EPIC-34 + EPIC-41 ── EPIC-43
+EPIC-16 + EPIC-29 + EPIC-38 + EPIC-28 + EPIC-42 ── EPIC-45 (Done)
+EPIC-01 + EPIC-05 + EPIC-38 ── EPIC-44 (Done)
+EPIC-02 + EPIC-08 + EPIC-23 + EPIC-47 ── EPIC-48 (Backlog)
 ```
 
 ## Convention de nommage

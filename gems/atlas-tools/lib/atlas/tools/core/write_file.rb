@@ -9,7 +9,7 @@ module Atlas
 
       def write_file
         Definition.build(:write_file) do
-          description "Write content to a file"
+          description "Write content to a file. Required args: path (string), content (string)."
           capability "fs:write"
 
           params do
@@ -18,14 +18,15 @@ module Atlas
           end
 
           execute do |path:, content:, ctx:|
-            absolute = File.expand_path(path, ctx.cwd)
-            if absolute.start_with?(ctx.cwd)
-              FileUtils.mkdir_p(File.dirname(absolute))
-              File.write(absolute, content)
-              Atlas::Response.text("Wrote #{absolute}", details: { bytes: content.bytesize })
-            else
-              Atlas::Response.denied("write outside cwd requires approval")
+            policy = ctx.path_policy || PathPolicy.open
+            unless policy.writable?(path, cwd: ctx.cwd)
+              next Atlas::Response.denied("write denied by guardrails: #{path}")
             end
+
+            absolute = File.expand_path(path, ctx.cwd)
+            FileUtils.mkdir_p(File.dirname(absolute))
+            File.write(absolute, content)
+            Atlas::Response.text("Wrote #{absolute}", details: { bytes: content.bytesize })
           end
         end
       end

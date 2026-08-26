@@ -1,0 +1,133 @@
+# Atlas privacy — pre_llm_call redaction rules
+# Editable via Operator UI (#/privacy) or this file.
+# store: file | db  (db seeds from this file when empty)
+
+privacy:
+  enabled: true
+  store: file
+  default_replacement: "[REDACTED:{id}]"
+  # Personal identity — redacted as whole words even without "Prénom:" / "Nom:" labels.
+  # Prefer Operator UI (#/privacy) or DB store so values are not committed to git.
+  profile:
+    first_name: ""
+    last_name: ""
+    aliases: []
+  rules:
+    - id: email
+      category: pii
+      label: Email address
+      enabled: true
+      pattern: '\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b'
+      flags: i
+
+    - id: iban
+      category: pii
+      label: Bank account (IBAN)
+      enabled: true
+      pattern: '\b[A-Z]{2}\d{2}[A-Z0-9]{10,30}\b'
+      flags: i
+
+    - id: mobile_fr
+      category: pii
+      label: French mobile number
+      enabled: true
+      pattern: '(?<![A-Z0-9])(?:\+33|0033|0)\s*[67](?:[\s.-]?\d{2}){4}(?!\d)'
+      flags: ''
+
+    - id: phone_intl
+      category: pii
+      label: International phone (E.164-ish)
+      enabled: true
+      pattern: '(?<![A-Z0-9])\+\d{1,3}[\s.-]?\(?\d{1,4}\)?[\s.-]?\d{2,4}[\s.-]?\d{2,4}[\s.-]?\d{2,9}(?!\d)'
+      flags: ''
+
+    - id: date_of_birth
+      category: pii
+      label: Date of birth (labeled or numeric)
+      enabled: true
+      pattern: '(?i)(?:date\s*(?:de\s*)?naissance|d\.?\s*o\.?\s*b\.?|born\s*on|birthday)\s*[:=]?\s*\d{1,2}[./\-]\d{1,2}[./\-]\d{2,4}|\b(?:0?[1-9]|[12]\d|3[01])[./\-](?:0?[1-9]|1[0-2])[./\-](?:19|20)\d{2}\b'
+      flags: ''
+
+    - id: labeled_name
+      category: pii
+      label: Labeled first/last name
+      enabled: true
+      pattern: '(?i)(?:\b(?:pr[eé]nom|nom(?:\s+de\s+famille)?|first\s*name|last\s*name|full\s*name|surname)\b)\s*[:=]\s*[^\n,;]{2,80}'
+      flags: ''
+
+    - id: labeled_city
+      category: pii
+      label: Labeled city / ville
+      enabled: true
+      pattern: '(?i)(?:\b(?:ville|city|commune|localit[eé])\b)\s*[:=]\s*[^\n,;]{2,80}'
+      flags: ''
+
+    - id: postal_address
+      category: pii
+      label: Labeled postal address
+      enabled: true
+      pattern: '(?i)(?:\b(?:adresse|address|rue|street)\b)\s*[:=]\s*[^\n]{5,160}'
+      flags: ''
+
+    - id: openai_api_key
+      category: secret
+      label: OpenAI / OpenRouter style API key
+      enabled: true
+      pattern: '\b(?:sk|sk-or)-[A-Za-z0-9_\-]{20,}\b'
+      flags: ''
+
+    - id: aws_access_key
+      category: secret
+      label: AWS access key id
+      enabled: true
+      pattern: '\bAKIA[0-9A-Z]{16}\b'
+      flags: ''
+
+    - id: bearer_token
+      category: secret
+      label: Bearer token
+      enabled: true
+      pattern: '(?i)Bearer\s+[A-Za-z0-9._\-]{20,}'
+      flags: ''
+
+    - id: labeled_secret
+      category: secret
+      label: Labeled app secrets (password, api_key, token)
+      enabled: true
+      pattern: '(?i)(?:password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|private[_-]?key)\s*[:=]\s*["'']?[^\s"'']{8,}'
+      flags: ''
+
+    - id: database_url
+      category: secret
+      label: Database connection URL
+      enabled: true
+      pattern: '(?i)\b(?:postgres|postgresql|mysql|mongodb|redis|amqp)://[^\s"'']+'
+      flags: ''
+
+    - id: private_key_block
+      category: system
+      label: PEM private key block
+      enabled: true
+      pattern: '-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----'
+      flags: ''
+
+    - id: ssh_path
+      category: system
+      label: SSH private key path
+      enabled: true
+      pattern: '(?i)/(?:home|Users)/[^\s/]+/\.ssh/(?:id_\w+|.*\.pem)\b'
+      flags: ''
+
+    - id: env_file_path
+      category: system
+      label: Dotenv / credentials path
+      enabled: true
+      pattern: '(?i)(?:^|[\s"=])(?:\.env(?:\.\w+)?|credentials\.json|service-account\.json|kubeconfig)\b'
+      flags: ''
+
+    - id: hostname_user_host
+      category: system
+      label: user@host system identity
+      enabled: true
+      pattern: '\b[a-z_][a-z0-9_-]{0,31}@[a-z0-9][a-z0-9.-]{1,}\b'
+      flags: i

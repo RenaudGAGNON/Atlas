@@ -27,6 +27,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "atlas-response", "~> 0.1"
   spec.add_dependency "atlas-runtime", "~> 0.1"
   spec.add_dependency "atlas-supervisor", "~> 0.1"
+  spec.add_dependency "atlas-team", "~> 0.1"
   spec.add_dependency "atlas-tools", "~> 0.1"
   spec.add_dependency "atlas-types", "~> 0.1"
   spec.add_dependency "discordrb", "~> 3.8"

@@ -20,6 +20,7 @@ Gem::Specification.new do |spec|
   spec.require_paths = ["lib"]
 
   spec.add_dependency "async", "~> 2.21"
+  spec.add_dependency "async-http", "~> 0.89"
   spec.add_dependency "atlas-events", "~> 0.1"
   spec.add_dependency "atlas-ports", "~> 0.1"
   spec.add_dependency "atlas-types", "~> 0.1"

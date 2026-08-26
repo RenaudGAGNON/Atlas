@@ -1,0 +1,3 @@
+module Atlas::Ports::ChannelAuth
+  def authorized?: (user_id: String, ?channel_id: String | nil, ?surface: Symbol | nil) -> bool
+end

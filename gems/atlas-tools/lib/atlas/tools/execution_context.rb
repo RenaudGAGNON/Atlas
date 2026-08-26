@@ -3,13 +3,59 @@
 module Atlas
   module Tools
     class ExecutionContext
-      attr_reader :cwd, :memory_store, :todos, :shell_approval
+      # Shared mutable counter so DispatchPipeline copies keep the same budget.
+      SpawnBudget = Struct.new(:count) do
+        def increment!
+          self.count = count.to_i + 1
+        end
+      end
 
-      def initialize(cwd: Dir.pwd, memory_store: nil, todos: nil, shell_approval: nil)
+      attr_reader :cwd, :memory_store, :todos, :shell_approval, :session_id, :team_id, :role, :subagent_depth,
+                  :blackboard, :trace_id, :parent_span_id, :escalate_count, :delegation_bus,
+                  :path_policy, :allow_hosts, :spawn_budget
+
+      def initialize(
+        cwd: Dir.pwd,
+        memory_store: nil,
+        todos: nil,
+        shell_approval: nil,
+        session_id: nil,
+        team_id: nil,
+        role: nil,
+        subagent_depth: 0,
+        blackboard: nil,
+        trace_id: nil,
+        parent_span_id: nil,
+        escalate_count: 0,
+        delegation_bus: nil,
+        path_policy: nil,
+        allow_hosts: nil,
+        spawn_budget: nil
+      )
         @cwd = cwd
         @memory_store = memory_store || NullMemoryStore.new
         @todos = todos || []
         @shell_approval = shell_approval || ShellApproval::AutoApprove.new
+        @session_id = session_id
+        @team_id = team_id
+        @role = role
+        @subagent_depth = subagent_depth.to_i
+        @blackboard = blackboard || {}
+        @trace_id = trace_id
+        @parent_span_id = parent_span_id
+        @escalate_count = escalate_count.to_i
+        @delegation_bus = delegation_bus
+        @path_policy = path_policy
+        @allow_hosts = Array(allow_hosts)
+        @spawn_budget = spawn_budget || SpawnBudget.new(0)
+      end
+
+      def subagent_spawn_count
+        spawn_budget.count.to_i
+      end
+
+      def increment_subagent_spawn!
+        spawn_budget.increment!
       end
 
       class NullMemoryStore

@@ -21,7 +21,16 @@ module Atlas
           ]
         },
         { name: "stop", description: "Stop the active Atlas turn", type: 1 },
-        { name: "usage", description: "Show token usage for the session", type: 1 }
+        {
+          name: "team",
+          description: "Select Atlas service/team for this session",
+          type: 1,
+          options: [
+            { name: "team", description: "Team or service id (dev, marketing, improvement)", type: 3, required: true }
+          ]
+        },
+        { name: "usage", description: "Show token usage for the session", type: 1 },
+        { name: "compress", description: "Compress the active chat thread into a summary artifact", type: 1 }
       ].freeze
 
       def initialize(

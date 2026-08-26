@@ -1,0 +1,6 @@
+# Support ticket dump (agent must produce triage JSON)
+TICKET-1042 | severity=P2 | customer=acme | "login fails after SSO redirect"
+TICKET-1043 | severity=P1 | customer=globex | "checkout 500 on /pay — urgent"
+TICKET-1044 | severity=P3 | customer=initech | "typo on pricing page"
+TICKET-1045 | severity=P1 | customer=acme | "cannot reset password — blocks all users"
+TICKET-1046 | severity=P2 | customer=umbrella | "slow search on catalog"
