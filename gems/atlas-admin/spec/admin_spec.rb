@@ -187,6 +187,55 @@ RSpec.describe Atlas::Admin::App do
     expect(cron).to have_key("workflow_paths")
   end
 
+  it "deletes a chat thread via DELETE /v1/chat/threads/:id" do
+    store = Atlas::Gateway::SequelConversationStore.new(db)
+    bridge = Struct.new(:conversation_store).new(store)
+    chat_app = described_class.new(db: db, graph_store: graph_store, chat_bridge: bridge)
+    req = Rack::MockRequest.new(chat_app)
+
+    thread = store.find_or_create_thread!(
+      surface: "web",
+      user_id: "web-operator",
+      channel_id: "web-default",
+      title: "To delete"
+    )
+    store.append_message!(thread_id: thread[:id], role: "user", content: "bye")
+
+    deleted = req.delete("/v1/chat/threads/#{thread[:id]}")
+    expect(deleted.status).to eq(200)
+    expect(JSON.parse(deleted.body)["deleted"]).to eq(thread[:id])
+    expect(store.get_thread(thread[:id])).to be_nil
+
+    missing = req.delete("/v1/chat/threads/#{SecureRandom.uuid}")
+    expect(missing.status).to eq(404)
+  end
+
+  it "updates chat thread category via PUT /v1/chat/threads/:id" do
+    store = Atlas::Gateway::SequelConversationStore.new(db)
+    bridge = Struct.new(:conversation_store).new(store)
+    chat_app = described_class.new(db: db, graph_store: graph_store, chat_bridge: bridge)
+    req = Rack::MockRequest.new(chat_app)
+
+    thread = store.find_or_create_thread!(
+      surface: "web",
+      user_id: "web-operator",
+      channel_id: "web-cat",
+      title: "Categorize me"
+    )
+    updated = req.put(
+      "/v1/chat/threads/#{thread[:id]}",
+      "CONTENT_TYPE" => "application/json",
+      input: JSON.generate({ category: "Atlas" })
+    )
+    expect(updated.status).to eq(200)
+    body = JSON.parse(updated.body)
+    expect(body.dig("thread", "category")).to eq("Atlas")
+
+    listed = JSON.parse(req.get("/v1/chat/threads?surface=web").body)
+    expect(listed["categories"]).to include("Atlas")
+    expect(listed["by_category"].keys).to include("Atlas")
+  end
+
   it "serves the SPA shell" do
     response = request.get("/")
     expect(response.status).to eq(200)

@@ -1,0 +1,21 @@
+---
+agent:
+  id: hacker
+  name: hacker
+  role: hacker
+  team: security
+  soul_path: agents/hacker.md
+  memory_scope: agent:hacker
+  trust: untrusted
+  isolation: microvm
+  permission_preset: workspace-write
+  network_profile: pentest-egress
+  credential_scopes: []
+  bindings:
+  - surface: web
+    channel_id: web-agent-hacker
+    meta:
+      auto: true
+  enabled: true
+  description: "RE, audit sécu et analyse offensive — outils shell obligatoires, pas d'hallucination"
+  model: auto

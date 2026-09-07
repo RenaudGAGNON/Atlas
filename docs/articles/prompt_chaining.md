@@ -1,3 +1,20 @@
+---
+title: "Au-delà des chaînes de prompts : orchestrer des agents avec des DAG YAML"
+visibility: public
+created_at: 2026-08-27
+link: https://github.com/RenaudGAGNON/Atlas
+short_description: Du prompt chaining au DAG YAML — Compass v1, Atlas v2
+languages: ruby
+technologies: yaml, llm, temporal, langgraph, atlas
+duration: 1j
+stars: 0
+last_commit: 2026-08-27
+public: Développeurs, Architectes, Lead tech
+author: Renaud Gagnon
+abstract: "Quand la topologie est connue, le routing ne devrait pas consommer de tokens. De la chaîne de prompts impérative au DAG YAML versionné — retour d'expérience Compass v1 (Temporal, GitLab MR) et Atlas v2 (Agent OS Ruby, hooks, Teams)."
+tags: prompt-chaining, agents, atlas, yaml, orchestration, llm, langgraph, temporal
+---
+
 # Au-delà des chaînes de prompts : orchestrer des agents avec des DAG YAML
 
 *Quand la topologie est connue, le routing ne devrait pas consommer de tokens.*
@@ -9,6 +26,10 @@ J'avais un pipeline « corriger une issue GitHub » en cinq appels LLM en série
 Anthropic appelle ça du **prompt chaining** et recommande d'en partir. Ils ont raison : c'est le bon point de départ. Mais il existe un moment où la séquence n'est plus une chaîne de strings : c'est un **graphe**, avec du git, une review, un cleanup garanti, et des gates que le modèle ne peut pas contourner.
 
 J'ai appris ça en deux temps. D'abord **Compass** (v1) — orchestration MR GitLab, Temporal, catalogue en base. Puis **Atlas** (v2) — Agent OS Ruby, DAG YAML versionnés, contraintes différentes. Cet article raconte la bascule, pas deux projets parallèles.
+
+![Schéma : du prompt chaining au DAG YAML — topologie déclarée, routing sans tokens, hooks et policy gates](/images/prompt_chaining_fr.png)
+
+*Vue d'ensemble — les principes développés dans cet article.*
 
 ---
 
@@ -45,6 +66,21 @@ Anthropic distingue d'ailleurs deux mondes :
 - **Workflows** — LLM et outils suivent des chemins prédéfinis ;
 - **Agents** — le modèle décide dynamiquement de ses prochaines actions.
 
+```mermaid
+flowchart TB
+    subgraph Workflows["Workflows (chemin prédéfini)"]
+        W1[Step 1] --> W2[Step 2] --> W3[Step 3]
+    end
+    subgraph Agents["Agents (routing dynamique)"]
+        A1[LLM] -->|choisit| A2[Tool A]
+        A1 -->|choisit| A3[Tool B]
+        A1 -->|choisit| A4[Stop]
+    end
+    Q["Qui contrôle le flux entre les grandes étapes ?"]
+    Q --> Workflows
+    Q --> Agents
+```
+
 La question n'est pas « workflow *ou* agent ». C'est : **qui contrôle le flux entre les grandes étapes ?** Le modèle, le code impératif, ou un graphe déclaré ?
 
 ---
@@ -60,7 +96,24 @@ Le paysage a mûri. On ne choisit plus entre « une chaîne de prompts » et « 
 | **CrewAI** | Rôles + goals | Process modes | Prototype « équipe humaine » | Routing fin, durabilité limitée |
 | **Microsoft Conductor** | YAML + agents | Jinja2, **0 token** | Pipelines review/research | Écosystème MS |
 | **Temporal + steps** | Catalogue DB + moteur durable | Envelope déterministe | Workflows heures/jours, entreprise | Stack lourde, ops Temporal |
-| **Atlas (v2)** | YAML DAG + Teams | `depends_on`, `when`, `on_reject` | Agent ops Ruby, steps tool/agent/human | Écosystème Ruby |
+| **Atlas (v2)** | YAML DAG + Teams | `depends_on`, `when`, `on_reject` | Agent OS Ruby, steps tool/agent/human | Écosystème Ruby |
+
+```mermaid
+flowchart LR
+    subgraph Prototype["Prototypage"]
+        PC[Prompt chain]
+    end
+    subgraph Declaratif["Infra-as-code"]
+        LG[LangGraph]
+        MC[Conductor YAML]
+        AT[Atlas YAML DAG]
+    end
+    subgraph Entreprise["Durabilité entreprise"]
+        TMP[Temporal + catalogue DB]
+    end
+    PC -->|"4e type de step"| Declaratif
+    Declaratif -->|"heures / jours / HITL"| TMP
+```
 
 Une convergence se dessine : les workflows multi-agents deviennent de l'**infra-as-code** — versionnés, diffables, revus en PR. [Microsoft Conductor](https://opensource.microsoft.com/blog/2026/05/14/conductor-deterministic-orchestration-for-multi-agent-ai-workflows/) le dit explicitement : « le routing ne consomme zéro tokens, la topologie est déclarée, pas découverte au runtime ».
 
@@ -116,9 +169,21 @@ Ce qui **ne change pas** entre v1 et v2 :
 
 Ce qui **change** : Atlas privilégie le **YAML-as-code** (PR, diff, relecture) plutôt qu'un catalogue éditable en admin ; une stack plus légère sans Temporal ; des Teams réutilisables (`dev`, `marketing`, `personal`) plutôt qu'un pipeline par produit.
 
-```
-Compass v1   Control plane → Temporal → Steps (before/agent/after)
-Atlas v2     atlas-cli → atlas-workflow (YAML DAG) → atlas-runtime (FSM)
+```mermaid
+flowchart TB
+    subgraph Compass_v1["Compass v1"]
+        CP[Control plane] --> T[Temporal]
+        T --> B[before: sandbox / clone]
+        T --> AG[agent: LLM + tools]
+        T --> AF[after: push / teardown]
+    end
+    subgraph Atlas_v2["Atlas v2"]
+        CLI[atlas-cli] --> WF[atlas-workflow YAML DAG]
+        WF --> RT[atlas-runtime FSM]
+        RT --> TOOL[type: tool]
+        RT --> AGENT[type: agent]
+        RT --> HUMAN[type: human]
+    end
 ```
 
 ---
@@ -176,6 +241,21 @@ workflow:
       always: true
 ```
 
+```mermaid
+flowchart LR
+    workdir[workdir<br/>tool] --> clone[clone<br/>tool]
+    clone --> branch[branch<br/>tool]
+    branch --> index[index<br/>tool]
+    index --> implement[implement<br/>agent]
+    implement --> review[review<br/>agent]
+    review -->|approved| push[push<br/>tool]
+    push --> cleanup[cleanup<br/>always]
+    review -->|"on_reject max 2"| implement
+    style implement fill:#4a9,color:#fff
+    style review fill:#4a9,color:#fff
+    style cleanup fill:#666,color:#fff
+```
+
 Quatre idées importantes :
 
 **1. Trois types de steps = trois segments v1**
@@ -213,9 +293,20 @@ Le YAML va plus loin qu'une chaîne linéaire. Dans `gmail_triage.yml`, connect 
   prompt: "Choose action for each ambiguous mail"
 ```
 
+```mermaid
+flowchart LR
+    connect[connect<br/>tool] --> fetch[fetch<br/>tool]
+    fetch --> filter[filter<br/>tool]
+    filter --> triage[triage<br/>agent]
+    triage -->|needs_user_action| human[human<br/>step]
+    triage -->|auto| done[done]
+    style filter fill:#666,color:#fff
+    style human fill:#c90,color:#fff
+```
+
 Les deux logiques coexistent ici sans se concurrencer : le filter heuristique et le routing `when:` ne consomment aucun token ; l'agent ne reçoit qu'un batch déjà réduit — dans l'esprit du prompt chaining, une tâche plus petite et plus ciblée. Le moteur enchaîne les morceaux ; le LLM ne raisonne que là où c'est ambigu.
 
-En v1, les conversations longues avec attente humaine passaient par un orchestrateur dédié qui spawnait des pipelines en arrière-plan. Atlas v2 traitera ce pattern plus en détail dans un article dédié aux checkpoints et étapes humaines.
+En v1, les conversations longues avec attente humaine passaient par un orchestrateur dédié qui spawnait des pipelines en arrière-plan. Le [deuxième article de la série](checkpoints_human_steps.md) détaille checkpoints, `mission approve` et reprise après crash.
 
 ---
 
@@ -235,12 +326,39 @@ workdir → clone → branch → index → implement → review → push → cle
 prompt → tool calls → évaluation → stop ou continue
 ```
 
+```mermaid
+flowchart TB
+    subgraph N1["Niveau workflow — déterministe, 0 token"]
+        W1[workdir] --> W2[clone] --> W3[index] --> W4[implement]
+        W4 --> W5[review] --> W6[push] --> W7[cleanup]
+    end
+    subgraph N2["Niveau agent — LLM, tokens"]
+        A1[prompt] --> A2[tool calls]
+        A2 --> A3[évaluation]
+        A3 -->|continue| A2
+        A3 -->|stop| A4[fin step]
+    end
+    W4 -.-> N2
+    W5 -.-> N2
+```
+
 Un step `type: agent` reste une boucle LLM. Le YAML ne remplace pas l'agent — il **cadre** où et quand l'agent intervient.
 
 Et à l'intérieur de chaque tool call, Atlas enchaîne une pipeline non contournable :
 
 ```text
 pre_hook → guardrails → PolicyGate → execute → post_hook
+```
+
+```mermaid
+flowchart LR
+    H1[pre_hook] --> H2[ParametricGuardrails] --> H3[PolicyGate]
+    H3 -->|allow| H4[execute]
+    H3 -->|deny| H5[blocked]
+    H3 -->|require_approval| H6[human gate]
+    H4 --> H7[post_hook]
+    style H3 fill:#c33,color:#fff
+    style H2 fill:#666,color:#fff
 ```
 
 - **PolicyGate** — gouvernance fail-closed : `allow` / `deny` / `require_approval` par capability.
@@ -289,6 +407,19 @@ Le workflow YAML dit *où* on va. Les hooks et la policy disent *ce que l'agent 
 
 Pas de dogmatisme.
 
+```mermaid
+flowchart TD
+    START{Début} --> Q1{2-3 appels LLM<br/>sans outils externes ?}
+    Q1 -->|oui| PC[Restez en prompt chain]
+    Q1 -->|non| Q2{4e type de step<br/>tool / human / branche ?}
+    Q2 -->|oui| Q3{Webhooks enterprise<br/>workflows multi-jours ?}
+    Q3 -->|oui| V1[Compass v1 / Temporal]
+    Q3 -->|non| V2[Atlas v2 / YAML DAG]
+    style PC fill:#4a9,color:#fff
+    style V1 fill:#666,color:#fff
+    style V2 fill:#666,color:#fff
+```
+
 **Restez en prompt chain** si 2–3 appels LLM suffisent, sans outils externes, sans reprise.
 
 **Passez à un moteur déclaratif (v1 ou v2)** quand vous ajoutez un 4ᵉ type de step : tool déterministe, humain, branche conditionnelle.
@@ -316,21 +447,11 @@ Dans tous les cas : **gardez le LLM hors du routeur**.
 3. Compass v1 → Atlas v2, c'est la même leçon deux fois : segments before/agent/after, control plane séparé, guards et cleanup garantis — avec des contraintes différentes selon le contexte.
 4. Atlas v2 combine YAML DAG + Teams + hooks/policy transverses pour un agent OS local-first.
 
-Prochain article : que se passe-t-il quand le serveur crash à l'étape `review` ? Checkpoints, missions persistées, `mission approve` — là où v2 rejoint v1 sur la durabilité, sans Temporal.
+Prochain article : **mesurer et améliorer** — benchmark harness, session reflection, staging promotion ([`checkpoints_human_steps.md`](checkpoints_human_steps.md) couvre checkpoints et étapes humaines).
 
 ---
 
-## Essayer Atlas
-
-```bash
-git clone https://github.com/RenaudGAGNON/Atlas.git
-cd Atlas && bin/setup --docker
-./bin/atlas doctor
-./bin/atlas workflow run examples/workflows/code_issue.yml --team dev
-```
-
 **Ressources :**
 
-- [Atlas — README](https://github.com/RenaudGAGNON/Atlas)
 - [Anthropic — Building Effective Agents](https://www.anthropic.com/engineering/building-effective-agents)
 - [Microsoft Conductor](https://opensource.microsoft.com/blog/2026/05/14/conductor-deterministic-orchestration-for-multi-agent-ai-workflows/)

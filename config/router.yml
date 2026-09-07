@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 router:
-  default_model: openrouter/auto
+  default_model: auto
   rules:
     - match: { task_role: architect }
       model: anthropic/claude-sonnet-4

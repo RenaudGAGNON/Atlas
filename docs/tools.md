@@ -45,6 +45,7 @@ Quand le LLM renvoie **plusieurs** `tool_calls` dans une même réponse :
   - `ATLAS_TOOLS_SEQUENTIAL=1` / `config/atlas.yml` `tools.sequential: true`
   - ou `policy.yml` `parallel_tools.deny_capabilities` matche une capability du round (défaut : `shell:exec` → round séquentiel)
 - Concurrency : `ATLAS_TOOLS_CONCURRENCY` ou `config/atlas.yml` `tools.concurrency` (défaut 5)
+- Cap de rounds LLM↔outils par tour : `ATLAS_MAX_TOOL_ROUNDS` ou `config/atlas.yml` `tools.max_rounds` (défaut 10)
 - Observabilité : span `tool_round` + spans `tool` enfants ; `atlas trace session` affiche `tools=N names=…`
 
 ## Handlers workflow

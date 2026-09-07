@@ -129,7 +129,13 @@ module Atlas
           memory_scope: h["memory_scope"] || "agent:#{id}",
           bindings: Array(h["bindings"]),
           enabled: h.key?("enabled") ? h["enabled"] : true,
-          description: h["description"]
+          description: h["description"],
+          model: h["model"],
+          trust: h["trust"],
+          isolation: h["isolation"],
+          permission_preset: h["permission_preset"],
+          network_profile: h["network_profile"],
+          credential_scopes: h["credential_scopes"]
         )
       end
 

@@ -1,0 +1,18 @@
+role: hacker
+orchestrator: false
+delegates_to: []
+trust: untrusted
+isolation: microvm
+permission_preset: workspace-write
+network_profile: pentest-egress
+credential_scopes: []
+toolset:
+  - read_file
+  - write_file
+  - grep
+  - shell
+  - memory
+  - todo
+  - skill
+forbidden: []
+system_prompt_template: agents/hacker.md

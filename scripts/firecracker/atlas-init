@@ -1,0 +1,51 @@
+#!/bin/sh
+# Guest PID 1 for Atlas microVM sandbox (EPIC-54).
+# Mounts the workspace virtio disk, runs .atlas-cmd.sh, writes results, powers off.
+# Never falls back to host — this binary runs only inside the guest rootfs.
+
+export PATH=/sbin:/usr/sbin:/bin:/usr/bin
+
+mount -t proc proc /proc 2>/dev/null || true
+mount -t sysfs sysfs /sys 2>/dev/null || true
+mount -t devtmpfs devtmpfs /dev 2>/dev/null || true
+mkdir -p /workspace /tmp
+
+# Second virtio-blk is typically /dev/vdb (root is /dev/vda)
+WORK_DEV=""
+for cand in /dev/vdb /dev/vda2 /dev/sda; do
+  if [ -b "$cand" ]; then
+    WORK_DEV="$cand"
+    break
+  fi
+done
+
+if [ -n "$WORK_DEV" ]; then
+  mount -t ext4 -o rw "$WORK_DEV" /workspace 2>/dev/null || mount -o rw "$WORK_DEV" /workspace
+fi
+
+cd /workspace 2>/dev/null || cd /
+
+if [ -f /workspace/.atlas-cmd.sh ]; then
+  # shellcheck disable=SC1091
+  /bin/sh /workspace/.atlas-cmd.sh > /workspace/.atlas-stdout 2> /workspace/.atlas-stderr
+  echo $? > /workspace/.atlas-exit
+else
+  echo "atlas-init: missing /workspace/.atlas-cmd.sh" > /workspace/.atlas-stderr
+  echo 127 > /workspace/.atlas-exit
+fi
+
+sync
+# Prefer reboot over poweroff: with boot_args reboot=k, Firecracker intercepts
+# the keyboard-controller reboot path. ACPI poweroff is unavailable in this
+# guest ("Power off not available: System halted instead") and hangs the VMM.
+if command -v reboot >/dev/null 2>&1; then
+  reboot -f
+elif command -v poweroff >/dev/null 2>&1; then
+  poweroff -f
+else
+  # busybox / sysrq: 'b' = immediate reboot
+  echo b > /proc/sysrq-trigger 2>/dev/null || true
+fi
+
+# hang if poweroff failed
+while true; do sleep 3600; done

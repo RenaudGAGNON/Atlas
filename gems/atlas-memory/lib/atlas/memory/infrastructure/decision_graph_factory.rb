@@ -5,7 +5,7 @@ module Atlas
     module DecisionGraphFactory
       module_function
 
-      def build(uri: ENV["NEO4J_URI"], user: ENV.fetch("NEO4J_USER", "neo4j"), password: ENV.fetch("NEO4J_PASSWORD", "atlas"))
+      def build(uri: ENV["NEO4J_URI"], user: ENV.fetch("NEO4J_USER", "neo4j"), password: ENV.fetch("NEO4J_PASSWORD", "atlasdev"))
         return NullDecisionGraphAdapter.new if uri.nil? || uri.strip.empty?
 
         driver = Neo4jHttpDriver.new(uri: uri, user: user, password: password)

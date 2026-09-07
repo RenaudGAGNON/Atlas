@@ -3,7 +3,7 @@
 module Atlas
   module Ports
     module ConversationStore
-      def find_or_create_thread!(surface:, user_id:, channel_id:, session_id: nil, team: nil, role: nil, model: nil, title: nil)
+      def find_or_create_thread!(surface:, user_id:, channel_id:, session_id: nil, team: nil, role: nil, model: nil, title: nil, category: nil)
         raise NotImplementedError, "#{self.class}#find_or_create_thread!"
       end
 
@@ -11,7 +11,7 @@ module Atlas
         raise NotImplementedError, "#{self.class}#get_thread"
       end
 
-      def list_threads(surface: nil, channel_id: nil, user_id: nil, team: nil, role: nil, status: "active", limit: 100)
+      def list_threads(surface: nil, channel_id: nil, user_id: nil, team: nil, role: nil, category: nil, status: "active", limit: 100)
         raise NotImplementedError, "#{self.class}#list_threads"
       end
 
@@ -37,6 +37,10 @@ module Atlas
 
       def archive_thread!(thread_id)
         raise NotImplementedError, "#{self.class}#archive_thread!"
+      end
+
+      def delete_thread!(thread_id)
+        raise NotImplementedError, "#{self.class}#delete_thread!"
       end
 
       def update_thread!(thread_id, **attrs)

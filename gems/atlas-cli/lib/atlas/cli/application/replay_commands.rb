@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 require "thor"
+require "digest/sha2"
+require "json"
+require "time"
 
 module Atlas
   module CLI
@@ -52,6 +55,46 @@ module Atlas
           approved = decision.to_s == "approve"
           result = approval.resolve(request_id: request_id, approved: approved, reason: options[:reason])
           puts JSON.generate(result)
+        end
+      end
+
+      class Credentials < Thor
+        desc "scopes", "List credential scopes (broker)"
+        option :agent, type: :string, default: "", desc: "Agent id"
+        def scopes
+          agent_id = options[:agent].to_s
+          scopes =
+            if agent_id.empty?
+              []
+            else
+              registry = Atlas::Team::AgentRegistry.new
+              found = registry.find(agent_id)
+              found.failure? ? [] : Array(found.value!.credential_scopes)
+            end
+          puts(scopes.empty? ? "(none)" : scopes.join("\n"))
+        end
+
+        desc "mint SCOPE", "Mint a scoped credential handle (dry-run by default)"
+        option :agent, type: :string, required: true
+        option :dry_run, type: :boolean, default: true
+        def mint(scope)
+          registry = Atlas::Team::AgentRegistry.new
+          found = registry.find(options[:agent])
+          abort(found.failure.message) if found.failure?
+
+          agent = found.value!
+          unless Array(agent.credential_scopes).include?(scope.to_s)
+            abort("scope #{scope} not in agent credential_scopes")
+          end
+
+          broker = if options[:dry_run]
+                     Atlas::Tools::CredentialBrokers::DenyAllBroker.new
+                   else
+                     Atlas::Tools::CredentialBrokers::EnvBroker.new(allowed_scopes: agent.credential_scopes)
+                   end
+          digest = Digest::SHA256.hexdigest("#{options[:agent]}:#{scope}:#{Time.now.to_i}")
+          result = broker.mint(scope: scope, action_digest: digest, agent_id: agent.id)
+          puts JSON.pretty_generate(result)
         end
       end
 

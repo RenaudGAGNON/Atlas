@@ -165,6 +165,42 @@ body {
   display: none !important;
 }
 
+.llm-help {
+  background: var(--atlas-panel);
+  border: 1px solid var(--atlas-border);
+  border-radius: var(--pico-border-radius);
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+}
+
+.llm-help p {
+  margin: 0.35rem 0;
+}
+
+.llm-table {
+  width: 100%;
+  font-size: 0.85rem;
+  margin-bottom: 0.5rem;
+}
+
+.llm-table input,
+.llm-table select {
+  margin: 0;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.85rem;
+}
+
+.llm-table .warn {
+  color: var(--pico-del-color);
+  font-size: 0.75rem;
+}
+
+.llm-table .ok {
+  color: var(--pico-ins-color);
+  font-size: 0.75rem;
+}
+
 .chat-layout {
   display: grid;
   grid-template-columns: 260px 1fr;
@@ -185,10 +221,15 @@ body {
 }
 
 .thread-group h4 {
-  margin: 0.25rem 0;
-  font-size: 0.75rem;
+  margin: 0.45rem 0.25rem 0.35rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
   color: var(--atlas-muted);
   text-transform: uppercase;
+}
+
+.thread-group:first-of-type h4 {
+  margin-top: 0.15rem;
 }
 
 .thread-item {
@@ -254,6 +295,40 @@ body {
   margin-bottom: 0.15rem;
 }
 
+.chat-category-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-top: 0.55rem;
+  max-width: 280px;
+  font-size: 0.75rem;
+  color: var(--atlas-muted);
+}
+
+.chat-category-label input {
+  margin: 0;
+  font-size: 0.85rem;
+  padding: 0.35rem 0.5rem;
+}
+
+.chat-header-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.chat-header-actions .danger {
+  background: transparent;
+  border: 1px solid var(--pico-del-color, #e11d48);
+  color: var(--pico-del-color, #e11d48);
+  box-shadow: none;
+}
+
+.chat-header-actions .danger:hover {
+  background: var(--pico-del-color, #e11d48);
+  color: #fff;
+}
+
 .chat-compose {
   display: grid;
   gap: 0.5rem;
@@ -300,6 +375,51 @@ body {
 .thinking {
   color: var(--atlas-muted);
   font-style: italic;
+}
+
+.isolation-inline {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--atlas-accent);
+}
+
+.isolation-badge {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  text-transform: lowercase;
+  padding: 0.12rem 0.4rem;
+  border-radius: 0.3rem;
+  margin-left: 0.25rem;
+  vertical-align: middle;
+  border: 1px solid var(--atlas-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--atlas-muted);
+}
+
+.isolation-host {
+  color: #9aa4b2;
+}
+
+.isolation-process {
+  color: #7eb8a8;
+  border-color: rgba(126, 184, 168, 0.35);
+}
+
+.isolation-container {
+  color: #8fb3d9;
+  border-color: rgba(143, 179, 217, 0.4);
+}
+
+.isolation-firecracker {
+  color: #e0b56a;
+  border-color: rgba(224, 181, 106, 0.45);
+}
+
+.isolation-badge.unavailable {
+  opacity: 0.55;
+  text-decoration: line-through;
 }
 
 .artifact-chip {

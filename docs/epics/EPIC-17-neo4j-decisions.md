@@ -18,7 +18,7 @@ Synchroniser les décisions structurées PG (`decisions`) vers un graphe Neo4j (
 ### Infra Docker
 
 - Service `neo4j` (image `neo4j:5-community`) dans `docker/compose.memory.yml`, profil `optional`, healthcheck HTTP 7474.
-- Variables : `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD` (défaut `neo4j/atlas`).
+- Variables : `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD` (défaut `neo4j/atlasdev`, min. 8 car. Neo4j 5).
 
 ### Modèle graphe
 
@@ -82,7 +82,7 @@ docker compose --profile optional up -d neo4j
 
 export NEO4J_URI=bolt://localhost:7687
 export NEO4J_USER=neo4j
-export NEO4J_PASSWORD=atlas
+export NEO4J_PASSWORD=atlasdev
 
 # Sync décisions PG → graphe
 RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas graph sync --project agentai

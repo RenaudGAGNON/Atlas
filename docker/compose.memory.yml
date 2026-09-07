@@ -45,7 +45,7 @@ services:
     profiles: ["optional"]
     image: neo4j:5-community
     environment:
-      NEO4J_AUTH: neo4j/atlas
+      NEO4J_AUTH: neo4j/atlasdev
       NEO4J_PLUGINS: '[]'
     ports:
       - "7474:7474"

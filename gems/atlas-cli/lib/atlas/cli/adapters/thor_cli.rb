@@ -210,6 +210,15 @@ module Atlas
         desc "approve SUBCOMMAND", "Manage durable approval requests"
         subcommand "approve", Commands::Approve
 
+        desc "credentials SUBCOMMAND", "Credential broker (scopes / mint)"
+        subcommand "credentials", Commands::Credentials
+
+        desc "agent SUBCOMMAND", "Inspect agents and security profiles"
+        subcommand "agent", Commands::Agent
+
+        desc "egress SUBCOMMAND", "Network egress profiles / local proxy"
+        subcommand "egress", Commands::Egress
+
         desc "cron SUBCOMMAND", "Workflow cron scheduler"
         subcommand "cron", Commands::Cron
       end

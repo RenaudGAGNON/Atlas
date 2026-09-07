@@ -1,6 +1,10 @@
 role: rex
 orchestrator: false
 delegates_to: []
+trust: trusted
+isolation: process
+permission_preset: read-only
+network_profile: deny-all
 toolset:
   - read_file
   - grep

@@ -2,7 +2,7 @@
 
 module Atlas
   module Team
-    # First-class agent: role/team + soul + memory scope + surface bindings.
+    # First-class agent: role/team + soul + memory scope + surface bindings + security profile.
     class AgentDefinition
       Binding = Data.define(:surface, :channel_id, :meta) do
         def self.from(raw)
@@ -19,7 +19,8 @@ module Atlas
         end
       end
 
-      attr_reader :id, :name, :role, :team, :soul_path, :memory_scope, :bindings, :enabled, :description
+      attr_reader :id, :name, :role, :team, :soul_path, :memory_scope, :bindings, :enabled, :description, :model,
+                  :trust, :isolation, :permission_preset, :network_profile, :credential_scopes
 
       def initialize(
         id:,
@@ -30,7 +31,13 @@ module Atlas
         memory_scope: nil,
         bindings: [],
         enabled: true,
-        description: nil
+        description: nil,
+        model: nil,
+        trust: nil,
+        isolation: nil,
+        permission_preset: nil,
+        network_profile: nil,
+        credential_scopes: nil
       )
         @id = id.to_s
         @name = (name || @id).to_s
@@ -41,6 +48,12 @@ module Atlas
         @bindings = Array(bindings).map { |b| b.is_a?(Binding) ? b : Binding.from(b) }
         @enabled = enabled != false
         @description = description.to_s
+        @model = model&.to_s
+        @trust = trust&.to_s
+        @isolation = isolation&.to_s
+        @permission_preset = permission_preset&.to_s
+        @network_profile = network_profile&.to_s
+        @credential_scopes = Array(credential_scopes).map(&:to_s)
       end
 
       def bound_to?(surface:, channel_id:)
@@ -63,8 +76,20 @@ module Atlas
           "memory_scope" => memory_scope,
           "bindings" => bindings.map(&:to_h),
           "enabled" => enabled,
-          "description" => description
-        }.compact
+          "description" => description,
+          "model" => model,
+          "trust" => trust,
+          "isolation" => isolation,
+          "permission_preset" => permission_preset,
+          "network_profile" => network_profile,
+          "credential_scopes" => credential_scopes
+        }.compact.then do |h|
+          h.delete("credential_scopes") if credential_scopes.empty?
+          %w[trust isolation permission_preset network_profile].each do |k|
+            h.delete(k) if h[k].nil? || h[k].to_s.empty?
+          end
+          h
+        end
       end
     end
   end

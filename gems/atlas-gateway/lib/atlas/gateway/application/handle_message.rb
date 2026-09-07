@@ -21,7 +21,9 @@ module Atlas
         role_tools: nil,
         delegation_bus: nil,
         conversation_store: nil,
-        surface: :discord
+        surface: :discord,
+        config_root: nil,
+        model_resolver: nil
       )
         @adapter = adapter
         @pairing_policy = pairing_policy
@@ -37,6 +39,7 @@ module Atlas
         @delegation_bus = delegation_bus
         @conversation_store = conversation_store
         @surface = surface.to_sym
+        @model_resolver = model_resolver || Atlas::Runtime::ModelResolver.new(config_root: config_root)
       end
 
       def call(user_id:, channel_id:, content:, message_id: nil, thread_id: nil)
@@ -54,10 +57,11 @@ module Atlas
         )
         role, team = bind_role_and_team(user_id: user_id, thread: thread, owner: owner)
         owner = owner.merge(role: role, team: team)
-        bind_agent_context!(owner)
+        agent = bind_agent_context!(owner)
         registry = registry_for(owner)
         persist_user_message(thread, content, message_id)
         stream_id = SecureRandom.uuid
+        resolved_model = resolve_turn_model(user_id: user_id, thread: thread, agent: agent)
 
         result = Atlas::Runtime::SpanContext.with_child(
           kind: "session",
@@ -65,29 +69,37 @@ module Atlas
           team: team,
           role: role
         ) do
-          registry.with_context(execution_context(session_id, owner)) do
-            begin_assistant_stream(channel_id, stream_id, thread)
-            turn_result = @run_turn.call(
-              user_id: user_id,
-              session_id: session_id,
-              user_message: compose_message(content, owner),
-              conversation: conversation,
-              tools: registry.llm_tools,
-              system_role: role,
-              team: team,
-              on_delta: stream_delta_handler(channel_id, stream_id, thread)
-            )
-            apply_owner_handoff(user_id)
-            deliver_turn(
-              turn_result,
-              channel_id,
-              message_id,
-              user_id,
-              thread,
-              content,
-              stream_id: stream_id,
-              user_persisted: true
-            )
+          ctx = execution_context(session_id, owner, agent: agent)
+          isolation = Thread.current[:atlas_isolation]
+          cap = capability_context_for(registry, ctx, role: role)
+          registry.with_capability_context(cap) do
+            registry.with_context(ctx) do
+              begin_assistant_stream(channel_id, stream_id, thread, isolation: isolation)
+              turn_result = @run_turn.call(
+                user_id: user_id,
+                session_id: session_id,
+                user_message: compose_message(content, owner),
+                conversation: conversation,
+                tools: registry.llm_tools,
+                system_role: role,
+                team: team,
+                model: resolved_model.model,
+                llm_provider: resolved_model.provider,
+                on_delta: stream_delta_handler(channel_id, stream_id, thread, isolation: isolation)
+              )
+              apply_owner_handoff(user_id)
+              deliver_turn(
+                turn_result,
+                channel_id,
+                message_id,
+                user_id,
+                thread,
+                content,
+                stream_id: stream_id,
+                user_persisted: true,
+                isolation: isolation
+              )
+            end
           end
         end
         result
@@ -102,7 +114,7 @@ module Atlas
         @adapter.respond_to?(:publish_chat_event)
       end
 
-      def begin_assistant_stream(channel_id, stream_id, thread)
+      def begin_assistant_stream(channel_id, stream_id, thread, isolation: nil)
         if live_chat?
           publish_live(channel_id, {
                          id: stream_id,
@@ -110,15 +122,16 @@ module Atlas
                          content: "",
                          streaming: true,
                          status: "thinking",
+                         isolation: isolation,
                          thread_id: thread&.dig(:id),
                          at: Time.now.utc.iso8601
                        })
         else
-          send_progress(channel_id, "Thinking…")
+          send_progress(channel_id, isolation_progress(isolation))
         end
       end
 
-      def stream_delta_handler(channel_id, stream_id, thread)
+      def stream_delta_handler(channel_id, stream_id, thread, isolation: nil)
         return nil unless live_chat?
 
         accumulated = +""
@@ -136,6 +149,7 @@ module Atlas
                          role: "assistant",
                          content: accumulated.dup,
                          streaming: true,
+                         isolation: isolation,
                          thread_id: thread&.dig(:id),
                          at: Time.now.utc.iso8601
                        })
@@ -219,6 +233,14 @@ module Atlas
           Thread.current[:atlas_agent_memory_scope] = default_memory_scope
           Thread.current[:atlas_agent_soul] = role_soul(owner[:role])
         end
+        agent
+      end
+
+      def resolve_turn_model(user_id:, thread:, agent:)
+        ref = thread&.dig(:model).to_s
+        ref = agent.model.to_s if ref.empty? && agent&.model
+        ref = @session_registry.model_for(user_id: user_id) if ref.empty?
+        @model_resolver.resolve(ref)
       end
 
       def resolve_agent(owner)
@@ -281,15 +303,62 @@ module Atlas
         @tool_registry
       end
 
-      def execution_context(session_id, owner)
+      def execution_context(session_id, owner, agent: nil)
+        role_profile = nil
+        if @team_registry && owner[:role]
+          result = @team_registry.role_profile(owner[:role])
+          role_profile = result.value! if result.success?
+        end
+        surface = @surface == :web ? :admin : @surface
+        security = Atlas::Tools::SessionSecurity.build(
+          surface: surface,
+          agent: agent,
+          role: role_profile,
+          cwd: Dir.pwd
+        )
+        isolation = security[:isolation]
+        Thread.current[:atlas_isolation] = isolation
+        log_isolation!(session_id, isolation, owner, agent)
+
         Atlas::Tools::ExecutionContext.new(
           memory_store: @memory_store,
           session_id: session_id,
           team_id: owner[:team],
           role: owner[:role],
           escalate_count: owner[:escalate_count].to_i,
-          delegation_bus: @delegation_bus
+          delegation_bus: @delegation_bus,
+          shell_approval: @tool_registry.shell_approval,
+          **security.except(:egress_proxy, :isolation)
         )
+      end
+
+      def capability_context_for(registry, execution_ctx, role:)
+        base = registry.capability_context
+        profile = execution_ctx.security_profile
+        return base.with(role: role) unless profile
+
+        base.with_security_profile(profile).with(role: role)
+      end
+
+      def log_isolation!(session_id, isolation, owner, agent)
+        return unless isolation && defined?(Atlas::Runtime::SessionLogRecorder)
+
+        Atlas::Runtime::SessionLogRecorder.append_current(
+          source: "security",
+          payload: isolation.merge(
+            "agent_id" => agent&.id || owner[:agent_id],
+            "role" => owner[:role],
+            "team" => owner[:team],
+            "session_id" => session_id
+          )
+        )
+      rescue StandardError
+        nil
+      end
+
+      def isolation_progress(isolation)
+        mode = isolation.is_a?(Hash) ? (isolation["mode"] || isolation[:mode]) : nil
+        mode.to_s.empty? ? "Thinking…" : "Thinking… · #{mode}"
       end
 
       def compose_message(content, owner)
@@ -314,7 +383,7 @@ module Atlas
         )
       end
 
-      def deliver_turn(result, channel_id, message_id, user_id, thread, user_content, stream_id: nil, user_persisted: false)
+      def deliver_turn(result, channel_id, message_id, user_id, thread, user_content, stream_id: nil, user_persisted: false, isolation: nil)
         if result.success?
           payload = result.value!
           @session_registry.track_turn!(user_id: user_id, turn_id: payload[:turn_id])
@@ -330,7 +399,7 @@ module Atlas
             )
             payload = payload.merge(thread_id: thread[:id])
           end
-          finish_assistant(channel_id, message_id, stream_id, thread, assistant)
+          finish_assistant(channel_id, message_id, stream_id, thread, assistant, isolation: isolation)
           success(payload)
         else
           err = "Error: #{result.failure}"
@@ -341,18 +410,19 @@ module Atlas
               content: err
             )
           end
-          finish_assistant(channel_id, message_id, stream_id, thread, err)
+          finish_assistant(channel_id, message_id, stream_id, thread, err, isolation: isolation)
           failure(result.failure)
         end
       end
 
-      def finish_assistant(channel_id, message_id, stream_id, thread, text)
+      def finish_assistant(channel_id, message_id, stream_id, thread, text, isolation: nil)
         if live_chat? && stream_id
           publish_live(channel_id, {
                          id: stream_id,
                          role: "assistant",
                          content: text.to_s,
                          streaming: false,
+                         isolation: isolation,
                          thread_id: thread&.dig(:id),
                          at: Time.now.utc.iso8601
                        })

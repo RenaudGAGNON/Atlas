@@ -91,6 +91,28 @@ module Atlas
       end
 
       def child_context(parent_ctx, workdir, depth, session_id)
+        role_profile = begin
+          @team_registry.role_profile(parent_ctx.role).value!
+        rescue StandardError
+          nil
+        end
+        security = Atlas::Tools::SessionSecurity.build(
+          surface: :workflow,
+          role: role_profile,
+          subagent_depth: depth,
+          cwd: workdir,
+          base_path_policy: parent_ctx.path_policy
+        )
+        # Subagent never less restrictive than parent isolation
+        if parent_ctx.security_profile
+          security[:security_profile] = parent_ctx.security_profile.merge_more_restrictive(security[:security_profile])
+          security[:sandbox_runner] = Atlas::Tools::Sandbox::Resolver.new.for_profile(security[:security_profile])
+          security[:isolation] = Atlas::Tools::SessionSecurity.isolation_info(
+            security[:security_profile],
+            security[:sandbox_runner]
+          )
+        end
+
         Atlas::Tools::ExecutionContext.new(
           cwd: workdir,
           memory_store: parent_ctx.memory_store,
@@ -105,9 +127,14 @@ module Atlas
           parent_span_id: parent_ctx.parent_span_id,
           escalate_count: parent_ctx.escalate_count,
           delegation_bus: parent_ctx.delegation_bus,
-          path_policy: parent_ctx.path_policy,
-          allow_hosts: parent_ctx.allow_hosts,
-          spawn_budget: parent_ctx.spawn_budget
+          path_policy: security[:path_policy] || parent_ctx.path_policy,
+          allow_hosts: security[:allow_hosts].empty? ? parent_ctx.allow_hosts : security[:allow_hosts],
+          spawn_budget: parent_ctx.spawn_budget,
+          sandbox_runner: security[:sandbox_runner],
+          security_profile: security[:security_profile],
+          credential_broker: security[:credential_broker] || parent_ctx.credential_broker,
+          network_env: security[:network_env],
+          taint_tracker: security[:taint_tracker] || parent_ctx.taint_tracker
         )
       end
 

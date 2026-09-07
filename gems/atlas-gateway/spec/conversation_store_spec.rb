@@ -59,4 +59,38 @@ RSpec.describe Atlas::Gateway::SequelConversationStore do
     expect(store.list_threads(surface: "web", status: "active").length).to eq(1)
     expect(store.list_threads(surface: "web", status: nil).length).to eq(2)
   end
+
+  it "deletes a thread with its messages and artifacts" do
+    thread = store.find_or_create_thread!(surface: "web", user_id: "u1", channel_id: "web-default", title: "Gone")
+    store.append_message!(thread_id: thread[:id], role: "user", content: "hello")
+    store.attach_artifact!(thread_id: thread[:id], kind: "bookmark", payload: { note: "x" })
+
+    deleted = store.delete_thread!(thread[:id])
+    expect(deleted[:id]).to eq(thread[:id])
+    expect(store.get_thread(thread[:id])).to be_nil
+    expect(store.list_messages(thread[:id])).to be_empty
+    expect(store.list_artifacts(thread[:id])).to be_empty
+    expect(store.delete_thread!("missing")).to be_nil
+  end
+
+  it "stores and filters threads by category" do
+    a = store.find_or_create_thread!(
+      surface: "web", user_id: "u1", channel_id: "web-a", title: "A", category: "Atlas"
+    )
+    store.archive_thread!(a[:id])
+    store.find_or_create_thread!(
+      surface: "web", user_id: "u1", channel_id: "web-b", title: "B", category: "billing"
+    )
+    store.find_or_create_thread!(
+      surface: "web", user_id: "u1", channel_id: "web-c", title: "C"
+    )
+
+    expect(store.list_threads(surface: "web", category: "Atlas", status: nil).map { |t| t[:title] }).to eq(["A"])
+    expect(store.list_threads(surface: "web", category: "billing").map { |t| t[:title] }).to eq(["B"])
+    expect(store.list_threads(surface: "web", category: "__uncategorized__").map { |t| t[:title] }).to eq(["C"])
+
+    updated = store.update_thread!(store.list_threads(surface: "web", category: "billing").first[:id], category: "Atlas")
+    expect(updated[:category]).to eq("Atlas")
+    expect(store.list_threads(surface: "web", category: "Atlas", status: nil).length).to eq(2)
+  end
 end

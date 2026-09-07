@@ -111,3 +111,27 @@ RSpec.describe Atlas::Ports::ConversationStore do
     end.to raise_error(NotImplementedError)
   end
 end
+
+RSpec.describe Atlas::Ports::SandboxRunner do
+  let(:runner) do
+    Class.new do
+      include Atlas::Ports::SandboxRunner
+    end.new
+  end
+
+  it "raises NotImplementedError for exec" do
+    expect { runner.exec(command: "true", cwd: ".") }.to raise_error(NotImplementedError)
+  end
+end
+
+RSpec.describe Atlas::Ports::CredentialBroker do
+  let(:broker) do
+    Class.new do
+      include Atlas::Ports::CredentialBroker
+    end.new
+  end
+
+  it "raises NotImplementedError for mint" do
+    expect { broker.mint(scope: "git:repo-write", action_digest: "x", agent_id: "a") }.to raise_error(NotImplementedError)
+  end
+end

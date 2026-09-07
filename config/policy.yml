@@ -9,6 +9,9 @@ surfaces:
     default: allow
   workflow:
     default: allow
+  # Operator SPA — local control plane. Safe tools allowed; shell/untrusted still gated below.
+  admin:
+    default: allow
   gateway:
     default: require_approval
   cron:
@@ -20,14 +23,31 @@ capabilities:
   shell:exec:
     untrusted: require_approval
     trusted: allow
+  fs:read:
+    untrusted: allow
+    trusted: allow
   fs:write:
     outside_cwd: require_approval
   net:https:
     gateway: require_approval
+  secrets:mint:
+    untrusted: deny
+    trusted: require_approval
 
 actions:
   context_file.load:
     default: require_approval
+  secrets.mint:
+    default: require_approval
+
+# Isolation continuum defaults (EPIC-50)
+isolation_defaults:
+  cli: process
+  admin: process
+  workflow: process
+  gateway: container
+  mcp: container
+  cron: process
 
 # EPIC-44 — force sequential ExecuteTools when any call uses these caps
 parallel_tools:

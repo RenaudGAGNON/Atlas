@@ -79,6 +79,10 @@ module Atlas
 
         def publish(channel:, message:)
           Redis.new(url: @url).publish(channel, message.to_json)
+        rescue StandardError => e
+          # Fan-out is best-effort — never fail a chat/runtime turn when Redis is down.
+          warn "[atlas-admin] runtime event publish failed: #{e.class}: #{e.message}"
+          nil
         end
 
         def subscribe(channel:, &block)
@@ -88,6 +92,8 @@ module Atlas
                 block.call(JSON.parse(raw, symbolize_names: true))
               end
             end
+          rescue StandardError => e
+            warn "[atlas-admin] runtime event subscribe failed: #{e.class}: #{e.message}"
           end
         end
       end

@@ -70,6 +70,38 @@ RSpec.describe Atlas::Runtime::OpenaiProvider do
   ensure
     ENV["ATLAS_DEV_MOCK"] = original
   end
+
+  it "preserves nested function.parameters from llm_definition shape" do
+    captured = nil
+    transport = lambda do |payload:, stream:, api_key:, base_url:, request_id: nil, extra_headers: {}, &block|
+      captured = payload
+      { content: "ok", tool_calls: [] }
+    end
+
+    tools = [
+      {
+        type: "function",
+        function: {
+          name: "shell",
+          description: "Execute a shell command",
+          parameters: {
+            type: "object",
+            properties: { "command" => { type: "string" } },
+            required: ["command"]
+          }
+        }
+      }
+    ]
+
+    provider = described_class.new(api_key: "sk-test", transport: transport)
+    provider.complete(messages: [{ role: :user, content: "hi" }], model: "gpt-4o-mini", tools: tools)
+
+    fn = captured.dig(:tools, 0, :function)
+    params = fn[:parameters]
+    expect(params[:properties] || params["properties"]).to include("command" => hash_including(type: "string"))
+    expect(params[:required] || params["required"]).to eq(["command"])
+    expect(fn[:description]).to eq("Execute a shell command")
+  end
 end
 
 RSpec.describe Atlas::Runtime::RunTurn, "budget guard" do

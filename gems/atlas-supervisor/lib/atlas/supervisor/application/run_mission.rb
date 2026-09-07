@@ -168,10 +168,12 @@ module Atlas
         )
 
         user_message = step.payload["prompt"] || mission.objective
+        security = Atlas::Tools::SessionSecurity.build(surface: :cli, cwd: Dir.pwd)
         result = registry.with_context(
           Atlas::Tools::ExecutionContext.new(
             memory_store: memory_store,
-            shell_approval: shell_approval_for_cli
+            shell_approval: shell_approval_for_cli,
+            **security.except(:egress_proxy, :isolation)
           )
         ) do
           run_turn.call(

@@ -18,7 +18,8 @@ module Atlas
         "escalate_to_service" => []
       }.freeze
 
-      attr_reader :role, :toolset, :forbidden, :system_prompt_template, :orchestrator, :delegates_to
+      attr_reader :role, :toolset, :forbidden, :system_prompt_template, :orchestrator, :delegates_to,
+                  :trust, :isolation, :permission_preset, :network_profile, :credential_scopes
 
       def initialize(
         role:,
@@ -26,7 +27,12 @@ module Atlas
         forbidden: [],
         system_prompt_template: nil,
         orchestrator: false,
-        delegates_to: []
+        delegates_to: [],
+        trust: nil,
+        isolation: nil,
+        permission_preset: nil,
+        network_profile: nil,
+        credential_scopes: nil
       )
         @role = role.to_s
         @toolset = Array(toolset).map(&:to_s)
@@ -34,6 +40,11 @@ module Atlas
         @system_prompt_template = system_prompt_template
         @orchestrator = orchestrator == true
         @delegates_to = Array(delegates_to).map(&:to_s)
+        @trust = trust&.to_s
+        @isolation = isolation&.to_s
+        @permission_preset = permission_preset&.to_s
+        @network_profile = network_profile&.to_s
+        @credential_scopes = Array(credential_scopes).map(&:to_s)
       end
 
       def orchestrator?

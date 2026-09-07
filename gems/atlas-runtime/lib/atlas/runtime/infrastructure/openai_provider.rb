@@ -121,9 +121,11 @@ module Atlas
 
       def openai_tools(tools)
         Array(tools).map do |tool|
-          name = tool[:name] || tool["name"] || tool[:function]&.[](:name)
-          description = tool[:description] || tool["description"] || ""
-          parameters = tool[:parameters] || tool["parameters"] || { type: "object", properties: {} }
+          fn = tool[:function] || tool["function"] || {}
+          name = tool[:name] || tool["name"] || fn[:name] || fn["name"]
+          description = tool[:description] || tool["description"] || fn[:description] || fn["description"] || ""
+          parameters = tool[:parameters] || tool["parameters"] || fn[:parameters] || fn["parameters"] ||
+                       { type: "object", properties: {} }
           {
             type: "function",
             function: { name: name, description: description, parameters: parameters }

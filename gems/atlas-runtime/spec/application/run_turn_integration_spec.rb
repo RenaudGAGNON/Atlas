@@ -88,6 +88,43 @@ RSpec.describe Atlas::Runtime::RunTurn, :integration do
     expect(tools.length).to eq(2)
     expect(tools.map(&:parent_span_id).uniq).to eq([round.span_id])
   end
+
+  it "fails when max_tool_rounds is exceeded" do
+    provider.register("developer") do
+      {
+        content: "",
+        tool_calls: [{ id: "c1", name: "echo", arguments: '{"message":"loop"}' }]
+      }
+    end
+
+    limited = described_class.new(
+      llm_provider: provider,
+      tool_registry: tool_registry,
+      event_store: event_store,
+      max_tool_rounds: 2
+    )
+
+    tool_registry.with_context(Atlas::Tools::ExecutionContext.new) do
+      result = limited.call(
+        session_id: session_id,
+        user_message: "loop forever",
+        system_role: "developer"
+      )
+      expect(result).to be_failure
+      expect(result.failure).to be_a(Atlas::Types::ValidationError)
+      expect(result.failure.message).to eq("max tool rounds exceeded")
+    end
+  end
+
+  it "reads tools.max_rounds from atlas.yml when not overridden" do
+    allow(Atlas::Runtime::ToolsConfig).to receive(:load).and_return({ max_rounds: 40 })
+    instance = described_class.new(
+      llm_provider: provider,
+      tool_registry: tool_registry,
+      event_store: event_store
+    )
+    expect(instance.instance_variable_get(:@max_tool_rounds)).to eq(40)
+  end
 end
 
 RSpec.describe Atlas::Runtime::ExecuteTools do

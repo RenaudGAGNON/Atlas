@@ -69,15 +69,7 @@ module Atlas
       end
 
       def yaml_tools_config
-        @yaml_tools_config ||= begin
-          path = File.expand_path("../../../../../../config/atlas.yml", __dir__)
-          return {} unless File.file?(path)
-
-          raw = YAML.safe_load_file(path, symbolize_names: true) || {}
-          raw[:tools] || raw["tools"] || {}
-        rescue StandardError
-          {}
-        end
+        @yaml_tools_config ||= ToolsConfig.load
       end
 
       def deny_parallel?(tool_calls, tool_registry)

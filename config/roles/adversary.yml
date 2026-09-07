@@ -1,4 +1,8 @@
 role: adversary
+trust: untrusted
+isolation: microvm
+permission_preset: read-only
+network_profile: deny-all
 toolset:
   - read_file
   - grep

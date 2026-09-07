@@ -53,6 +53,8 @@ flowchart TB
 
 `Atlas::Boot.for(surface:)` (`:cli` | `:gateway` | `:workflow` | `:cron` | `:mcp` | `:admin`) enregistre le Core, charge les plugins, branche MCP / hooks / roles, puis expose `registry`, `hook_runner`, `capability_context`, etc.
 
+Surfaces d’exécution agent : voir [isolation-continuum.md](isolation-continuum.md) (PolicyGate + SandboxRunner + CredentialBroker).
+
 La surface `:admin` alimente l’[Operator API](../operator-api.md) (`atlas-admin`) : REST `/v1`, SPA, chat Web (`WebChannelAdapter`), extensions `plugin.yaml admin:`.
 
 ## Couches

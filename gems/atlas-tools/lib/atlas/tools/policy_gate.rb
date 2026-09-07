@@ -80,12 +80,39 @@ module Atlas
         return surface_rule(surface) if surface_rule(surface) == :deny
 
         return :require_approval if action.to_s == "context_file.load"
+        return :require_approval if caps.include?("secrets:mint") && !scope_allowed?(params, context)
         return :require_approval if caps.intersect?(RISK_SHELL) && !context.trusted?
         return :require_approval if shell_risky?(params) && caps.include?("shell:exec")
         return :require_approval if caps.intersect?(RISK_WRITE) && write_outside_cwd?(params, context)
         return :require_approval if caps.intersect?(RISK_NET) && surface == "gateway"
 
+        cap_rule = capability_trust_rule(caps, context)
+        return cap_rule if cap_rule
+
         surface_default(surface)
+      end
+
+      def capability_trust_rule(caps, context)
+        rules = @config["capabilities"] || {}
+        caps.each do |cap|
+          entry = rules[cap] || rules[cap.to_s]
+          next unless entry.is_a?(Hash)
+
+          key = context.trusted? ? "trusted" : "untrusted"
+          decision = entry[key] || entry[key.to_sym]
+          return decision.to_sym if decision && DECISIONS.include?(decision.to_sym)
+        end
+        nil
+      end
+
+      def scope_allowed?(params, context)
+        scope = (params[:scope] || params["scope"]).to_s
+        return false if scope.empty?
+
+        profile = context.respond_to?(:security_profile) ? context.security_profile : nil
+        return false unless profile
+
+        Array(profile.credential_scopes).include?(scope)
       end
 
       def surface_rule(surface)
@@ -98,7 +125,7 @@ module Atlas
 
       def surface_default(surface)
         case surface
-        when "cli", "workflow" then :allow
+        when "cli", "workflow", "admin" then :allow
         when "gateway" then :require_approval
         when "cron" then :deny
         when "mcp" then :allow

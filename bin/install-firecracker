@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# Install Firecracker + jailer + guest kernel + Atlas agent rootfs for microVM isolation (EPIC-54).
+# Requires: Linux x86_64|aarch64, curl, tar, mke2fs (e2fsprogs). Docker optional (preferred for rootfs).
+# KVM (/dev/kvm) is required at runtime — this script installs artifacts even if KVM is absent
+# so you can provision images on a build host and run on a KVM-capable machine.
+set -euo pipefail
+
+ARCH="$(uname -m)"
+case "$ARCH" in
+  x86_64|aarch64) ;;
+  *)
+    echo "Unsupported arch: $ARCH (need x86_64 or aarch64)" >&2
+    exit 1
+    ;;
+esac
+
+ATLAS_HOME="${ATLAS_HOME:-$HOME/.atlas}"
+FC_HOME="${ATLAS_FC_HOME:-$ATLAS_HOME/firecracker}"
+BIN_DIR="$FC_HOME/bin"
+IMG_DIR="$FC_HOME/images"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+
+mkdir -p "$BIN_DIR" "$IMG_DIR"
+echo "==> Firecracker home: $FC_HOME"
+
+# --- binaries ---
+release_url="https://github.com/firecracker-microvm/firecracker/releases"
+latest="$(basename "$(curl -fsSLI -o /dev/null -w '%{url_effective}' "${release_url}/latest")")"
+echo "==> Downloading Firecracker ${latest} (${ARCH})"
+tmpdir="$(mktemp -d)"
+trap 'rm -rf "$tmpdir"' EXIT
+curl -fsSL "${release_url}/download/${latest}/firecracker-${latest}-${ARCH}.tgz" \
+  | tar -xz -C "$tmpdir"
+
+fc_src="$(find "$tmpdir" -type f -name "firecracker-${latest}-${ARCH}" | head -1)"
+jailer_src="$(find "$tmpdir" -type f -name "jailer-${latest}-${ARCH}" | head -1)"
+install -m 0755 "$fc_src" "$BIN_DIR/firecracker"
+install -m 0755 "$jailer_src" "$BIN_DIR/jailer"
+"$BIN_DIR/firecracker" --version
+"$BIN_DIR/jailer" --version
+
+# --- kernel from Firecracker CI ---
+S3="https://s3.amazonaws.com/spec.ccfc.min"
+echo "==> Resolving Firecracker CI kernel artifact"
+list_xml="$(curl -fsSL "$S3?list-type=2&prefix=firecracker-ci/&delimiter=/")"
+CI_PREFIX="$(printf '%s' "$list_xml" | grep -oE 'firecracker-ci/[0-9]{8}-[^/<]+/' | sort | tail -1)"
+if [[ -z "$CI_PREFIX" ]]; then
+  echo "Could not resolve firecracker-ci prefix from S3" >&2
+  exit 1
+fi
+kern_xml="$(curl -fsSL "$S3?list-type=2&prefix=${CI_PREFIX}${ARCH}/vmlinux-")"
+latest_kernel_key="$(printf '%s' "$kern_xml" | grep -oE "${CI_PREFIX}${ARCH}/vmlinux-[0-9]+\.[0-9]+\.[0-9]+" | sort -V | tail -1)"
+if [[ -z "$latest_kernel_key" ]]; then
+  echo "Could not resolve vmlinux key" >&2
+  exit 1
+fi
+echo "==> Downloading kernel s3://spec.ccfc.min/${latest_kernel_key}"
+curl -fsSL "$S3/${latest_kernel_key}" -o "$IMG_DIR/vmlinux.bin"
+
+# --- rootfs with atlas-init ---
+echo "==> Building Atlas agent rootfs (ext4)"
+stage="$tmpdir/rootfs"
+rm -rf "$stage"
+mkdir -p "$stage"
+
+if command -v docker >/dev/null 2>&1; then
+  cid="$(docker create alpine:3.20)"
+  docker export "$cid" | tar -x -C "$stage"
+  docker rm "$cid" >/dev/null
+else
+  echo "Docker not found — downloading Alpine minirootfs"
+  alpine_ver="3.20.3"
+  curl -fsSL "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/${ARCH}/alpine-minirootfs-${alpine_ver}-${ARCH}.tar.gz" \
+    | tar -xz -C "$stage"
+fi
+
+install -d -m 0755 "$stage/sbin" "$stage/workspace" "$stage/proc" "$stage/sys" "$stage/dev" "$stage/tmp"
+install -m 0755 "$ROOT/scripts/firecracker/atlas-init" "$stage/sbin/atlas-init"
+
+# Ensure busybox applets exist for poweroff/mount/sh
+if [[ ! -x "$stage/bin/sh" && -x "$stage/bin/busybox" ]]; then
+  ln -sf busybox "$stage/bin/sh"
+fi
+
+ROOTFS_IMG="$IMG_DIR/atlas-agent.rootfs.ext4"
+rm -f "$ROOTFS_IMG"
+truncate -s 512M "$ROOTFS_IMG"
+mke2fs -t ext4 -d "$stage" -F "$ROOTFS_IMG" >/dev/null
+e2fsck -fy "$ROOTFS_IMG" >/dev/null || true
+
+# --- config snippet ---
+cat > "$FC_HOME/paths.env" <<EOF
+ATLAS_FC_HOME=$FC_HOME
+ATLAS_FC_FIRECRACKER=$BIN_DIR/firecracker
+ATLAS_FC_JAILER=$BIN_DIR/jailer
+ATLAS_FC_KERNEL=$IMG_DIR/vmlinux.bin
+ATLAS_FC_ROOTFS=$ROOTFS_IMG
+EOF
+
+echo
+echo "Installed:"
+echo "  firecracker: $BIN_DIR/firecracker"
+echo "  jailer:      $BIN_DIR/jailer"
+echo "  kernel:      $IMG_DIR/vmlinux.bin"
+echo "  rootfs:      $ROOTFS_IMG"
+echo
+echo "Add to PATH (optional): export PATH=\"$BIN_DIR:\$PATH\""
+echo "Or source:             source $FC_HOME/paths.env"
+echo
+if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+  echo "KVM: OK (/dev/kvm accessible)"
+else
+  echo "KVM: MISSING — microVM exec will deny until /dev/kvm is available"
+  echo "  sudo modprobe kvm"
+  echo "  # nested virt / metal host required"
+  echo "  sudo setfacl -m u:\${USER}:rw /dev/kvm   # or: sudo usermod -aG kvm \$USER"
+fi
+echo
+echo "Verify: ./bin/atlas doctor"
+echo "Live test: ATLAS_LIVE_FIRECRACKER=1 bundle exec rspec gems/atlas-tools/spec/microvm_live_spec.rb"

@@ -188,6 +188,8 @@ module Atlas
         return config_get("guardrails") if path == "/v1/config/guardrails"
         return config_get("hooks") if path == "/v1/config/hooks"
         return config_get("router") if path == "/v1/config/router"
+        return config_get("llm") if path == "/v1/config/llm"
+        return llm_index if path == "/v1/llm"
         return config_get("atlas") if path == "/v1/config/atlas"
         return config_get("org") if path == "/v1/config/org"
         return privacy_get if path == "/v1/privacy"
@@ -206,6 +208,7 @@ module Atlas
         return teams_index if path == "/v1/teams"
         return roles_index if path == "/v1/roles"
         return agents_index if path == "/v1/agents"
+        return models_index if path == "/v1/models"
         return agent_show(::Regexp.last_match(1)) if path.match(%r{\A/v1/agents/([^/]+)\z})
         return agent_memory(::Regexp.last_match(1), request) if path.match(%r{\A/v1/agents/([^/]+)/memory\z})
         return org_services if path == "/v1/org/services"
@@ -247,10 +250,13 @@ module Atlas
         return config_put("guardrails", request) if path == "/v1/config/guardrails"
         return config_put("hooks", request) if path == "/v1/config/hooks"
         return config_put("router", request) if path == "/v1/config/router"
+        return config_put("llm", request) if path == "/v1/config/llm"
+        return llm_put(request) if path == "/v1/llm"
         return config_put("atlas", request) if path == "/v1/config/atlas"
         return config_put("org", request) if path == "/v1/config/org"
         return privacy_put(request) if path == "/v1/privacy"
         return agents_update(::Regexp.last_match(1), request) if path.match(%r{\A/v1/agents/([^/]+)\z})
+        return chat_thread_update(::Regexp.last_match(1), request) if path.match(%r{\A/v1/chat/threads/([^/]+)\z})
 
         json(404, { error: "not found" })
       end
@@ -258,6 +264,7 @@ module Atlas
       def delete_routes(request, path)
         return agents_delete(::Regexp.last_match(1)) if path.match(%r{\A/v1/agents/([^/]+)\z})
         return agent_unbind(::Regexp.last_match(1), request) if path.match(%r{\A/v1/agents/([^/]+)/bindings\z})
+        return chat_thread_delete(::Regexp.last_match(1)) if path.match(%r{\A/v1/chat/threads/([^/]+)\z})
 
         json(404, { error: "not found" })
       end
@@ -522,15 +529,29 @@ module Atlas
         return json(503, { error: "approvals unavailable" }) unless @approvals
 
         rows = @approvals.list_pending.map do |row|
+          ctx = decode_approval_context(row[:context])
           {
             id: row[:id],
             action: row[:action],
             status: row[:status],
             created_at: row[:created_at],
-            expires_at: row[:expires_at]
+            expires_at: row[:expires_at],
+            tool: ctx["tool"] || ctx[:tool],
+            params: ctx["params"] || ctx[:params],
+            digest: row[:action_digest]
           }
         end
         json(200, { approvals: rows })
+      end
+
+      def decode_approval_context(raw)
+        case raw
+        when Hash then raw.transform_keys(&:to_s)
+        when String then JSON.parse(raw)
+        else {}
+        end
+      rescue StandardError
+        {}
       end
 
       def approval_resolve(request_id, request)
@@ -623,6 +644,7 @@ module Atlas
           { id: "chat", label: "Chat", path: "#/chat", group: "ops" },
           { id: "missions", label: "Missions", path: "#/missions", group: "ops" },
           { id: "governance", label: "Governance", path: "#/governance", group: "ops" },
+          { id: "llm", label: "LLM", path: "#/llm", group: "ops" },
           { id: "privacy", label: "Privacy", path: "#/privacy", group: "ops" },
           { id: "settings", label: "Settings", path: "#/settings", group: "ops" },
           { id: "org", label: "Org", path: "#/org", group: "org" },
@@ -818,6 +840,36 @@ module Atlas
         json(200, { retained: true, scope: agent.memory_scope })
       end
 
+      def models_index
+        require "atlas/runtime"
+        resolver = Atlas::Runtime::ModelResolver.new(config_root: @config_root)
+        json(200, {
+               models: resolver.list,
+               providers: resolver.list_providers,
+               default: resolver.default_model_ref
+             })
+      end
+
+      def llm_index
+        require "atlas/runtime"
+        resolver = Atlas::Runtime::ModelResolver.new(config_root: @config_root)
+        json(200, {
+               config: Atlas::Runtime::LlmConfig.load(config_root: @config_root),
+               providers: resolver.list_providers,
+               models: resolver.list,
+               default_model: resolver.default_model_ref
+             })
+      end
+
+      def llm_put(request)
+        require "atlas/runtime"
+        body = parse_json(request)
+        data = body["config"] || body[:config] || body
+        saved = Atlas::Runtime::LlmConfig.save(data, config_root: @config_root)
+        @audit.record!(action: "llm.put", payload: { providers: saved["providers"]&.keys, models: saved["models"]&.keys })
+        json(200, { ok: true, config: saved })
+      end
+
       def serialize_agent(agent, include_soul: false)
         payload = {
           id: agent.id,
@@ -829,10 +881,35 @@ module Atlas
           bindings: agent.bindings.map(&:to_h),
           enabled: agent.enabled,
           description: agent.description,
-          soul_present: agent_registry.soul_present?(agent)
+          model: agent.model,
+          soul_present: agent_registry.soul_present?(agent),
+          trust: agent.trust,
+          isolation: agent.isolation,
+          permission_preset: agent.permission_preset,
+          network_profile: agent.network_profile,
+          credential_scopes: agent.credential_scopes
         }
         payload[:soul] = agent_registry.load_soul(agent) if include_soul
+        payload[:execution] = agent_execution_info(agent)
         payload
+      end
+
+      def agent_execution_info(agent)
+        require "atlas/tools"
+        role_profile = nil
+        if @boot&.respond_to?(:team_registry) && @boot.team_registry && agent.role
+          result = @boot.team_registry.role_profile(agent.role)
+          role_profile = result.value! if result.success?
+        end
+        stack = Atlas::Tools::SessionSecurity.build(
+          surface: :admin,
+          agent: agent,
+          role: role_profile,
+          cwd: Dir.pwd
+        )
+        stack[:isolation]
+      rescue StandardError
+        nil
       end
 
       def memory_store_for_admin
@@ -1018,6 +1095,7 @@ module Atlas
         when "guardrails" then File.join(@config_root, "config/guardrails.yml")
         when "hooks" then File.join(@config_root, "config/hooks.yml")
         when "router" then File.join(@config_root, "config/router.yml")
+        when "llm" then File.join(@config_root, "config/llm.yml")
         else File.join(@config_root, "config/#{name}.yml")
         end
       end
@@ -1124,11 +1202,17 @@ module Atlas
           user_id: request.params["user_id"],
           team: request.params["team"],
           role: request.params["role"],
+          category: request.params["category"],
           status: status
         )
+        by_category = threads.group_by { |t| t[:category].to_s.strip.empty? ? "Uncategorized" : t[:category] }
+        categories = by_category.keys.reject { |k| k == "Uncategorized" }.sort +
+                     (by_category.key?("Uncategorized") ? ["Uncategorized"] : [])
         grouped = threads.group_by { |t| t[:channel_id] }
         json(200, {
                threads: threads,
+               categories: categories,
+               by_category: by_category,
                by_channel: grouped.transform_values { |list| list.group_by { |t| [t[:team], t[:role]].compact.join("/") } }
              })
       end
@@ -1154,6 +1238,7 @@ module Atlas
         agent_id = body["agent_id"] || body[:agent_id]
         team = body["team"]
         role = body["role"]
+        model = body["model"] || body[:model]
         memory_scope = nil
 
         if agent_id
@@ -1162,6 +1247,7 @@ module Atlas
             agent = result.value!
             team ||= agent.team
             role ||= agent.role
+            model ||= agent.model
             memory_scope = agent.memory_scope
             channel_id = "web-agent-#{agent.id}" if channel_id.to_s == "web-default" || channel_id.to_s.empty?
             ensure_agent_web_binding!(agent, channel_id)
@@ -1178,7 +1264,9 @@ module Atlas
           channel_id: channel_id,
           team: team,
           role: role,
-          title: body["title"] || "New chat"
+          model: model,
+          title: body["title"] || "New chat",
+          category: body["category"] || body[:category]
         )
 
         if @chat_bridge && (team || role || agent_id)
@@ -1236,6 +1324,33 @@ module Atlas
 
         @audit.record!(action: "chat.compress", resource: thread_id)
         json(200, result.value!)
+      end
+
+      def chat_thread_delete(thread_id)
+        store = conversation_store
+        deleted = store.delete_thread!(thread_id)
+        return json(404, { error: "not found" }) unless deleted
+
+        @audit.record!(action: "chat.thread.delete", resource: thread_id)
+        json(200, { deleted: thread_id })
+      end
+
+      def chat_thread_update(thread_id, request)
+        store = conversation_store
+        thread = store.get_thread(thread_id)
+        return json(404, { error: "not found" }) unless thread
+
+        body = parse_json(request)
+        patch = {}
+        patch[:title] = body["title"] if body.key?("title")
+        patch[:category] = body["category"] if body.key?("category")
+        patch[:team] = body["team"] if body.key?("team")
+        patch[:role] = body["role"] if body.key?("role")
+        patch[:model] = body["model"] if body.key?("model")
+        patch[:status] = body["status"] if body.key?("status")
+        updated = patch.any? ? store.update_thread!(thread_id, **patch) : thread
+        @audit.record!(action: "chat.thread.update", resource: thread_id, payload: patch)
+        json(200, { thread: updated })
       end
 
       def chat_thread_artifact(thread_id, request)

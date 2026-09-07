@@ -3,6 +3,10 @@ orchestrator: true
 delegates_to:
   - developer
   - reviewer
+trust: trusted
+isolation: process
+permission_preset: read-only
+network_profile: deny-all
 toolset:
   - read_file
   - grep

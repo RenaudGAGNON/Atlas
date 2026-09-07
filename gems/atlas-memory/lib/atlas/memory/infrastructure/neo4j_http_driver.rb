@@ -7,7 +7,7 @@ require "uri"
 module Atlas
   module Memory
     class Neo4jHttpDriver
-      def initialize(uri:, user: "neo4j", password: "atlas", http: Net::HTTP)
+      def initialize(uri:, user: "neo4j", password: "atlasdev", http: Net::HTTP)
         @base_uri = http_base_uri(uri)
         @user = user
         @password = password

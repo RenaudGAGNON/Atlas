@@ -7,4 +7,8 @@ agent:
   memory_scope: agent:rex
   description: "REX hebdomadaire — postmortems et suggestions"
   enabled: true
+  trust: trusted
+  isolation: process
+  permission_preset: read-only
+  network_profile: deny-all
   bindings: []

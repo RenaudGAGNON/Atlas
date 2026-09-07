@@ -18,14 +18,15 @@ module Atlas
       def request(action:, context: {})
         request_id = SecureRandom.uuid
         digest = context[:action_digest] || context["action_digest"] || Digest::SHA256.hexdigest(action.to_s)
+        now = Time.now
         row = {
           id: request_id,
           action: action.to_s,
           action_digest: digest,
           context: encode_json(context),
           status: "pending",
-          created_at: Time.now.utc,
-          expires_at: Time.now.utc + @ttl
+          created_at: now,
+          expires_at: now + @ttl
         }
         @db[:approval_requests].insert(row)
         { approved: false, request_id: request_id, pending: true, action_digest: digest }
@@ -33,19 +34,19 @@ module Atlas
 
       def pending?(request_id:)
         row = @db[:approval_requests][id: request_id]
-        row && row[:status] == "pending" && row[:expires_at] > Time.now.utc
+        row && row[:status] == "pending" && !expired?(row)
       end
 
       def resolve(request_id:, approved:, reason: nil)
         row = @db[:approval_requests][id: request_id]
         return { approved: false, error: "not found" } unless row
-        return { approved: false, error: "expired" } if row[:expires_at] <= Time.now.utc
+        return { approved: false, error: "expired" } if expired?(row)
 
         status = approved ? "approved" : "denied"
         @db[:approval_requests].where(id: request_id).update(
           status: status,
           reason: reason.to_s,
-          resolved_at: Time.now.utc
+          resolved_at: Time.now
         )
         { approved: approved, request_id: request_id, reason: reason }
       end
@@ -62,12 +63,34 @@ module Atlas
       def list_pending
         @db[:approval_requests]
           .where(status: "pending")
-          .where(Sequel.lit("expires_at > ?", Time.now.utc))
           .order(:created_at)
           .all
+          .reject { |row| expired?(row) }
+      end
+
+      def approved?(action_digest:)
+        !!latest_id(action_digest: action_digest, status: "approved")
+      end
+
+      def latest_id(action_digest:, status:)
+        @db[:approval_requests]
+          .where(action_digest: action_digest.to_s, status: status.to_s)
+          .order(Sequel.desc(:created_at))
+          .all
+          .find { |row| !expired?(row) }
+          &.fetch(:id)
       end
 
       private
+
+      def expired?(row)
+        expires = row[:expires_at]
+        return true unless expires
+
+        expires.to_time <= Time.now
+      rescue StandardError
+        true
+      end
 
       def migrate!
         json_type = @db.database_type == :postgres ? :jsonb : :json

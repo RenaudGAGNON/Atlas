@@ -12,6 +12,11 @@ module Atlas
         optional(:system_prompt_template).maybe(:string)
         optional(:orchestrator).maybe(:bool)
         optional(:delegates_to).array(:string)
+        optional(:trust).maybe(:string)
+        optional(:isolation).maybe(:string)
+        optional(:permission_preset).maybe(:string)
+        optional(:network_profile).maybe(:string)
+        optional(:credential_scopes).array(:string)
       end
 
       def load_file(path)
@@ -32,7 +37,12 @@ module Atlas
             forbidden: result[:forbidden] || [],
             system_prompt_template: result[:system_prompt_template],
             orchestrator: result[:orchestrator] == true,
-            delegates_to: result[:delegates_to] || []
+            delegates_to: result[:delegates_to] || [],
+            trust: result[:trust],
+            isolation: result[:isolation],
+            permission_preset: result[:permission_preset],
+            network_profile: result[:network_profile],
+            credential_scopes: result[:credential_scopes] || []
           )
         )
       end

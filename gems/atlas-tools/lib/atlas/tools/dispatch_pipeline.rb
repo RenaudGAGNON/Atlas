@@ -105,12 +105,39 @@ module Atlas
         when :deny
           Atlas::Response.denied("policy denied: #{policy.reason}")
         when :require_approval
-          unless @shell_approval.approve?(command: "tool:#{name}",
-                                          context: {
-                                            digest: policy.action_digest, params: params
-                                          })
-            Atlas::Response.denied("approval required: #{policy.reason}")
+          approved = @shell_approval.approve?(
+            command: "tool:#{name}",
+            context: {
+              digest: policy.action_digest,
+              action_digest: policy.action_digest,
+              params: params,
+              tool: name.to_s,
+              surface: @capability_context.surface.to_s,
+              role: @capability_context.role.to_s
+            }
+          )
+          unless approved
+            request_id = @shell_approval.respond_to?(:last_request_id) ? @shell_approval.last_request_id : nil
+            msg = if request_id
+                    "Approval required for #{name} (request #{request_id}). " \
+                      "Approve in Operator → Approvals (or `atlas approve resolve #{request_id} approve`), then retry."
+                  else
+                    "approval required: #{policy.reason}"
+                  end
+            return Atlas::Response.build do |r|
+              r.text msg
+              r.code Atlas::Response::Codes::TOOL_DENIED, details: {
+                approval_request_id: request_id,
+                action_digest: policy.action_digest,
+                reason: policy.reason
+              }
+            end
           end
+          @policy_action_digest = policy.action_digest
+          nil
+        else
+          @policy_action_digest = nil
+          nil
         end
       end
 
@@ -152,7 +179,13 @@ module Atlas
           delegation_bus: @current_context.delegation_bus,
           path_policy: @current_context.path_policy || @guardrails.path_policy,
           allow_hosts: (@current_context.allow_hosts.empty? ? @guardrails.allow_hosts : @current_context.allow_hosts),
-          spawn_budget: @current_context.spawn_budget
+          spawn_budget: @current_context.spawn_budget,
+          sandbox_runner: @current_context.sandbox_runner,
+          security_profile: @current_context.security_profile,
+          credential_broker: @current_context.credential_broker,
+          network_env: @current_context.network_env,
+          taint_tracker: @current_context.taint_tracker,
+          policy_action_digest: @policy_action_digest || @current_context.policy_action_digest
         )
         response = definition.executor.call(**params, ctx: ctx)
         if %w[invoke_subagent].include?(definition.name.to_s) && response_ok?(response)

@@ -27,6 +27,7 @@ Suite de tests de référence : **243 examples, 0 failure** (2 pending : RSS opt
 | **P3-slice** | EPIC-47 | **Clos** — 2026-08-26 | Agents first-class : soul, mémoire, bindings |
 | **P3-slice** | EPIC-44 | **Clos** — 2026-08-26 | Multi-tool round : parallel_tool_calls, tool_round spans, harness |
 | **P3-slice** | EPIC-45 | **Clos** — 2026-08-26 | Session log complet : SessionLogRecorded, CLI, Operator Trajectory |
+| **P3-slice** | EPIC-49 … EPIC-55 | **Clos** — 2026-09-02 | Isolation Continuum : profiles, sandbox, egress, broker, taint |
 | **P3 / hors scope** | — | — | Backlog secrets/GPU/SPA fleets — [Reste à faire](#reste-à-faire) |
 
 ## Vue d'ensemble
@@ -82,16 +83,35 @@ Suite de tests de référence : **243 examples, 0 failure** (2 pending : RSS opt
 | [EPIC-44](EPIC-44-multi-tool-round.md) | Multiples tools dans un round | P3 | P3 | **Done** — 2026-08-26 | `atlas-runtime`, `atlas-tools`, `atlas-cli` | EPIC-01, 05, 38 |
 | [EPIC-45](EPIC-45-session-log-complet.md) | Session log complet (trajectory) | P3 | P3 | **Done** — 2026-08-26 | `atlas-runtime`, `atlas-eval`, `atlas-admin`, … | EPIC-16, 29, 38, 28, 42 |
 | [EPIC-48](EPIC-48-memory-retention.md) | Mémoire efficace : TTL, decay, multi-scope recall | P3 | P3 | **Backlog** | `atlas-memory`, `atlas-supervisor`, `atlas-cli` | EPIC-02, 08, 23, 47 |
+| [EPIC-49](EPIC-49-isolation-continuum.md) | Isolation Continuum (umbrella) | P3 | P3 | **Done** — 2026-09-02 | docs | EPIC-27, 37, 47 |
+| [EPIC-50](EPIC-50-security-profile.md) | Agent security profile + Policy continuum | P3 | P3 | **Done** — 2026-09-02 | `atlas-team`, `atlas-tools`, … | EPIC-49 |
+| [EPIC-51](EPIC-51-sandbox-runner.md) | SandboxRunner + process sandbox | P3 | P3 | **Done** — 2026-09-02 | `atlas-ports`, `atlas-tools` | EPIC-50 |
+| [EPIC-52](EPIC-52-egress-gateway.md) | Egress gateway + network profiles | P3 | P3 | **Done** — 2026-09-02 | `atlas-tools`, config | EPIC-51 |
+| [EPIC-53](EPIC-53-credential-broker.md) | Credential broker + secret gateway | P3 | P3 | **Done** — 2026-09-02 | `atlas-ports`, `atlas-tools`, `atlas-mcp`, `atlas-cli` | EPIC-51 |
+| [EPIC-54](EPIC-54-container-microvm.md) | Container + microVM backends | P3 | P3 | **Done** — 2026-09-02 | `atlas-tools` | EPIC-51, 52, 53 |
+| [EPIC-55](EPIC-55-taint-behavior.md) | Intent / taint / behavior (shadow) | P3 | P3 | **Done** — 2026-09-02 | `atlas-tools`, `atlas-runtime` | EPIC-50 |
 
 ## Reste à faire
 
-Aucune epic P0/P1/P2 ouverte. **P3-slice 23–47 + EPIC-44/45** livrés (parity DeepSeek Harness session log + multi-tool). Prochaine epic mémoire : [EPIC-48](EPIC-48-memory-retention.md) (TTL/decay mesurable). Voir [deepseek-harness-parity.md](../deepseek-harness-parity.md) pour les candidats restants (Code Mode, sandbox OS, …).
+Aucune epic P0/P1/P2 ouverte. **P3-slice 23–47 + EPIC-44/45** livrés. **Isolation Continuum EPIC-49…55** livré (docs + ports + process/container/microvm resolvers + broker + egress + taint shadow). Prochaine epic mémoire : [EPIC-48](EPIC-48-memory-retention.md). Voir [isolation-continuum.md](../architecture/isolation-continuum.md) et [deepseek-harness-parity.md](../deepseek-harness-parity.md).
 
 ### P3 — mémoire & efficacité
 
 | Epic | Objectif | Statut |
 |------|----------|--------|
 | [EPIC-48](EPIC-48-memory-retention.md) | TTL 6 mois, decay, prune, recall multi-scope | **Backlog** |
+
+### P3 — Isolation Continuum
+
+| Epic | Objectif | Statut |
+|------|----------|--------|
+| [EPIC-49](EPIC-49-isolation-continuum.md) | Umbrella + architecture | **Done** |
+| [EPIC-50](EPIC-50-security-profile.md) | Security profile agents/roles | **Done** |
+| [EPIC-51](EPIC-51-sandbox-runner.md) | SandboxRunner + process | **Done** |
+| [EPIC-52](EPIC-52-egress-gateway.md) | Network profiles + egress | **Done** |
+| [EPIC-53](EPIC-53-credential-broker.md) | Credential broker | **Done** |
+| [EPIC-54](EPIC-54-container-microvm.md) | Container + microVM | **Done** |
+| [EPIC-55](EPIC-55-taint-behavior.md) | Taint / behavior shadow | **Done** |
 
 ### P3 — parity harness
 
@@ -131,7 +151,7 @@ Aucune epic P0/P1/P2 ouverte. **P3-slice 23–47 + EPIC-44/45** livrés (parity 
 
 ### Prochaine action possible (si on force P3)
 
-1. Explorer les candidats [parity DSH](../deepseek-harness-parity.md) (Code Mode, sandbox, fork session)
+1. Explorer les candidats [parity DSH](../deepseek-harness-parity.md) (Code Mode, fork session) — **Sandbox OS livré via EPIC-49…55**
 2. Passer la [checklist Discord live](EPIC-21-hardening.md) avec un token opérateur (`atlas gateway preflight` puis DM/slash)
 3. Lancer un REX : `atlas rex weekly --dry-run` — [docs/weekly-rex.md](../weekly-rex.md)
 4. Exercer la boucle session : `atlas improve metrics|analyze` — [docs/improvement-loop.md](../improvement-loop.md)

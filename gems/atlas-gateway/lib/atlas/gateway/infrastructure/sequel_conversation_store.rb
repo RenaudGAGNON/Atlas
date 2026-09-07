@@ -18,7 +18,7 @@ module Atlas
         migrate!
       end
 
-      def find_or_create_thread!(surface:, user_id:, channel_id:, session_id: nil, team: nil, role: nil, model: nil, title: nil)
+      def find_or_create_thread!(surface:, user_id:, channel_id:, session_id: nil, team: nil, role: nil, model: nil, title: nil, category: nil)
         existing = @db[THREADS]
           .where(surface: surface.to_s, external_user_id: user_id.to_s, channel_id: channel_id.to_s, status: "active")
           .order(Sequel.desc(:updated_at))
@@ -36,6 +36,7 @@ module Atlas
           role: role,
           model: model,
           title: title || "New chat",
+          category: normalize_category(category),
           status: "active",
           summary_text: nil,
           created_at: now,
@@ -50,7 +51,7 @@ module Atlas
         row && hydrate_thread(row)
       end
 
-      def list_threads(surface: nil, channel_id: nil, user_id: nil, team: nil, role: nil, status: "active", limit: 100)
+      def list_threads(surface: nil, channel_id: nil, user_id: nil, team: nil, role: nil, category: nil, status: "active", limit: 100)
         ds = @db[THREADS]
         ds = ds.where(status: status) if status && status.to_s != "" && status.to_s != "all"
         ds = ds.where(surface: surface.to_s) if surface
@@ -58,6 +59,13 @@ module Atlas
         ds = ds.where(external_user_id: user_id.to_s) if user_id
         ds = ds.where(team: team.to_s) if team
         ds = ds.where(role: role.to_s) if role
+        if category && category.to_s != ""
+          ds = if category.to_s == "__uncategorized__"
+                 ds.where(Sequel.|({ category: nil }, { category: "" }))
+               else
+                 ds.where(category: category.to_s)
+               end
+        end
         ds.order(Sequel.desc(:updated_at)).limit(limit).map { |r| hydrate_thread(r) }
       end
 
@@ -129,8 +137,22 @@ module Atlas
         @db[THREADS].where(id: thread_id.to_s).update(status: "archived", updated_at: Time.now.utc)
       end
 
+      def delete_thread!(thread_id)
+        tid = thread_id.to_s
+        thread = @db[THREADS][id: tid]
+        return nil unless thread
+
+        @db.transaction do
+          @db[MESSAGES].where(thread_id: tid).delete
+          @db[ARTIFACTS].where(thread_id: tid).delete
+          @db[THREADS].where(id: tid).delete
+        end
+        hydrate_thread(thread)
+      end
+
       def update_thread!(thread_id, **attrs)
-        allowed = attrs.slice(:title, :team, :role, :model, :summary_text, :session_id, :status)
+        allowed = attrs.slice(:title, :team, :role, :model, :summary_text, :session_id, :status, :category)
+        allowed[:category] = normalize_category(allowed[:category]) if allowed.key?(:category)
         allowed[:updated_at] = Time.now.utc
         @db[THREADS].where(id: thread_id.to_s).update(allowed)
         get_thread(thread_id)
@@ -166,6 +188,11 @@ module Atlas
         t.empty? || t.match?(/\AChat(\s|$)/i) || t.casecmp("new chat").zero?
       end
 
+      def normalize_category(value)
+        text = value.to_s.strip
+        text.empty? ? nil : text[0, 64]
+      end
+
       def migrate!
         json_type = @db.database_type == :postgres ? :jsonb : :json
         @db.create_table?(THREADS) do
@@ -178,6 +205,7 @@ module Atlas
           String :role, text: true
           String :model, text: true
           String :title, text: true
+          String :category, text: true
           String :status, null: false, default: "active"
           String :summary_text, text: true
           DateTime :created_at, null: false
@@ -185,7 +213,9 @@ module Atlas
           index :session_id
           index %i[surface channel_id]
           index %i[surface external_user_id]
+          index :category
         end
+        ensure_thread_category_column!
         @db.create_table?(MESSAGES) do
           String :id, primary_key: true, size: 36
           String :thread_id, null: false, size: 36
@@ -205,6 +235,15 @@ module Atlas
           DateTime :created_at, null: false
           index :thread_id
         end
+      end
+
+      def ensure_thread_category_column!
+        return if @db[THREADS].columns.include?(:category)
+
+        @db.add_column THREADS, :category, String, text: true
+        @db.add_index THREADS, :category unless @db.indexes(THREADS).any? { |_, meta| meta[:columns] == [:category] }
+      rescue StandardError
+        nil
       end
 
       def encode_json(value)
@@ -236,6 +275,7 @@ module Atlas
           role: row[:role],
           model: row[:model],
           title: row[:title],
+          category: row[:category],
           status: row[:status],
           summary_text: row[:summary_text],
           created_at: row[:created_at],

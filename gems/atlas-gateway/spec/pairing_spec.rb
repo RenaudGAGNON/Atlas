@@ -45,8 +45,10 @@ RSpec.describe Atlas::Gateway::HandleMessage do
     )
   end
   let(:tool_registry) do
-    double("ToolRegistry", llm_tools: []).tap do |registry|
+    double("ToolRegistry", llm_tools: [], shell_approval: Atlas::Tools::ShellApproval::AutoApprove.new,
+                           capability_context: Atlas::Tools::CapabilityContext.cli).tap do |registry|
       allow(registry).to receive(:with_context).and_yield
+      allow(registry).to receive(:with_capability_context).and_yield
     end
   end
 

@@ -1,0 +1,17 @@
+# Firecracker microVM sandbox (EPIC-54)
+# Paths can be overridden by env (ATLAS_FC_*) or ~/.atlas/firecracker/paths.env
+firecracker:
+  home: "~/.atlas/firecracker"
+  firecracker_bin: "~/.atlas/firecracker/bin/firecracker"
+  jailer_bin: "~/.atlas/firecracker/bin/jailer"
+  kernel: "~/.atlas/firecracker/images/vmlinux.bin"
+  rootfs: "~/.atlas/firecracker/images/atlas-agent.rootfs.ext4"
+  vcpus: 1
+  mem_size_mib: 256
+  # Use jailer when true (recommended on dedicated hosts; needs writable chroot base)
+  use_jailer: false
+  jailer_chroot_base: "/srv/jailer"
+  boot_args: "console=ttyS0 reboot=k panic=1 pci=off init=/sbin/atlas-init"
+  # Seconds to wait for guest poweroff after InstanceStart / config-file boot
+  exec_timeout_seconds: 60
+  workspace_size_mb: 512

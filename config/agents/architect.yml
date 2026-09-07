@@ -7,4 +7,12 @@ agent:
   memory_scope: agent:architect
   description: "Orchestrateur DEV — design et délégation"
   enabled: true
-  bindings: []
+  model: auto
+  trust: trusted
+  isolation: process
+  permission_preset: read-only
+  network_profile: deny-all
+  credential_scopes: []
+  bindings:
+    - surface: discord
+      channel_id: "1544152573441876039"

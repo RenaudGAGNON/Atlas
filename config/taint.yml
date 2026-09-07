@@ -1,0 +1,13 @@
+# Behavior / taint policy (EPIC-55). Shadow mode default via ATLAS_TAINT_SHADOW=1.
+on_match: require_approval
+patterns:
+  - id: clone_exec
+    window: 5
+    match:
+      - "git\\s+clone"
+      - "(\\./|bash |sh |make |bundle |npm |pip )"
+  - id: curl_exec
+    window: 3
+    match:
+      - "curl\\s+"
+      - "\\|\\s*(ba)?sh"

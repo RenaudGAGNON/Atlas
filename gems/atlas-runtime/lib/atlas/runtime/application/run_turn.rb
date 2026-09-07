@@ -23,7 +23,7 @@ module Atlas
         budget_guard: nil,
         budget_state: nil,
         hook_runner: nil,
-        max_tool_rounds: DEFAULT_MAX_TOOL_ROUNDS,
+        max_tool_rounds: nil,
         stop_when: nil
       )
         @llm_provider = llm_provider
@@ -39,15 +39,20 @@ module Atlas
         @budget_guard = budget_guard
         @budget_state = budget_state
         @hook_runner = hook_runner || default_hook_runner
-        @max_tool_rounds = max_tool_rounds.to_i
+        @max_tool_rounds = resolve_max_tool_rounds(max_tool_rounds)
         @stop_when = stop_when
       end
 
-      def call(session_id:, user_message:, conversation: nil, tools: [], system_role: nil, team: nil, on_delta: nil)
+      def call(session_id:, user_message:, conversation: nil, tools: [], system_role: nil, team: nil, on_delta: nil, model: nil, llm_provider: nil)
         @reload_subscriber&.drain_between_turns!
         conversation ||= Conversation.new(session_id: session_id)
         turn = Turn.new(session_id: session_id, user_message: user_message)
-        register_active_turn(turn)
+        register_active_turn(turn, llm_provider: llm_provider)
+
+        previous_model = @model
+        previous_provider = @llm_provider
+        @model = model if model
+        @llm_provider = llm_provider if llm_provider
 
         result = SpanContext.with_child(kind: "agent", session_id: session_id, team: team, role: system_role) do |agent_span|
           agent_started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -62,6 +67,7 @@ module Atlas
             Thread.current[:atlas_event_store] = @event_store
             Thread.current[:atlas_turn_id] = turn.id
             Thread.current[:atlas_session_id] = session_id
+            log_isolation_context(turn, system_role, team)
             emit_session_hook("session_start", session_id, system_role)
             turn_payload = execute_turn(turn, conversation, tools, system_role, on_delta: on_delta)
             record_span(turn, span, started)
@@ -83,11 +89,26 @@ module Atlas
           handle_run_error(e, turn)
         end
       ensure
+        @model = previous_model if model
+        @llm_provider = previous_provider if llm_provider
         emit_session_hook("session_end", session_id, system_role)
         unregister_active_turn(turn&.id)
       end
 
       private
+
+      def resolve_max_tool_rounds(override)
+        return override.to_i if override && override.to_i.positive?
+
+        env = ENV.fetch("ATLAS_MAX_TOOL_ROUNDS", nil)
+        return env.to_i if env && env.to_i.positive?
+
+        yaml = ToolsConfig.load
+        value = yaml[:max_rounds] || yaml["max_rounds"]
+        return value.to_i if value && value.to_i.positive?
+
+        DEFAULT_MAX_TOOL_ROUNDS
+      end
 
       def handle_run_error(error, turn)
         case error.class.name
@@ -428,14 +449,14 @@ module Atlas
         )
       end
 
-      def register_active_turn(turn)
+      def register_active_turn(turn, llm_provider: nil)
         @on_turn_registered&.call(turn.id)
         return unless @interrupt_registry
 
         @interrupt_registry.register(
           turn.id,
           turn: turn,
-          llm_provider: @llm_provider,
+          llm_provider: llm_provider || @llm_provider,
           fiber: Fiber.current,
           thread: Thread.current
         )
@@ -541,6 +562,22 @@ module Atlas
           source: source,
           payload: payload,
           parent_span_id: SpanContext.current&.span_id
+        )
+      end
+
+      def log_isolation_context(turn, system_role, team)
+        isolation = Thread.current[:atlas_isolation]
+        return unless isolation.is_a?(Hash)
+
+        log_session(
+          turn,
+          "security",
+          isolation.merge(
+            "agent_id" => Thread.current[:atlas_agent_id],
+            "role" => system_role,
+            "team" => team,
+            "session_id" => turn.session_id
+          )
         )
       end
 

@@ -119,6 +119,46 @@ sections:
         type: number
         label: Budget max iterations
 
+  - id: atlas
+    title: Atlas
+    source:
+      config: atlas
+    fields:
+      - path: max_concurrent_missions
+        type: number
+        label: Max concurrent missions
+      - path: gateway_idle_ttl_seconds
+        type: number
+        label: Gateway idle TTL (seconds)
+      - path: tools.concurrency
+        type: number
+        label: Tools concurrency
+      - path: tools.sequential
+        type: boolean
+        label: Force sequential tools
+      - path: tools.max_rounds
+        type: number
+        label: Max tool rounds per turn
+
+  - id: isolation
+    title: Isolation continuum
+    source:
+      config: policy
+    fields:
+      - path: isolation_defaults
+        type: map
+        label: Surface isolation defaults
+        keyEnum: [cli, workflow, gateway, cron, mcp, admin]
+        valueFields:
+          - path: .
+            type: enum
+            label: Backend
+            options: [process, container, microvm]
+      - path: capabilities.secrets:mint
+        type: object
+        label: secrets:mint capability
+        widget: textarea
+
   - id: approvals
     title: Approvals
     source:

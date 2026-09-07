@@ -1,0 +1,37 @@
+---
+llm:
+  providers:
+    openrouter:
+      label: OpenRouter
+      base_url: https://openrouter.ai/api/v1
+      api_key_env: OPENROUTER_API_KEY
+    openai:
+      label: OpenAI
+      base_url: https://api.openai.com/v1
+      api_key_env: OPENAI_API_KEY
+    ollama:
+      label: Ollama (local)
+      base_url: http://localhost:11434/v1
+      api_key: ollama
+    llama-server:
+      label: llama-server (local)
+      base_url: http://127.0.0.1:8085
+  models:
+    auto:
+      label: OpenRouter — routage auto
+      provider: openrouter
+      model: openrouter/auto
+      description: OpenRouter sélectionne le modèle selon la requête (pas un modèle
+        fixe).
+    gpt4o-mini:
+      label: GPT-4o mini (OpenAI)
+      provider: openai
+      model: gpt-4o-mini
+    qwen-local:
+      label: Qwen 7B (Ollama)
+      provider: ollama
+      model: qwen2.5:7b
+    gemma4-coding-Q3_K_M:
+      label: Gemma4
+      provider: llama-server
+      model: gemma4-coding-Q3_K_M

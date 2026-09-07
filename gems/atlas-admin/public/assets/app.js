@@ -57,6 +57,7 @@
         { id: "dashboard", label: "Dashboard", path: "#/dashboard", group: "ops" },
         { id: "chat", label: "Chat", path: "#/chat", group: "ops" },
         { id: "governance", label: "Governance", path: "#/governance", group: "ops" },
+        { id: "llm", label: "LLM", path: "#/llm", group: "ops" },
         { id: "privacy", label: "Privacy", path: "#/privacy", group: "ops" },
         { id: "settings", label: "Settings", path: "#/settings", group: "ops" },
         { id: "plugins", label: "Plugins", path: "#/plugins", group: "plugins" }
@@ -125,8 +126,11 @@
       `<tr><td>${s.kind}</td><td>${s.duration_ms ?? ""}</td><td>${s.model || ""}</td><td>${s.at || ""}</td></tr>`
     ).join("");
     const records = (log.records || []).map(r => {
-      const preview = JSON.stringify(r.payload || {}).slice(0, 120);
-      return `<tr><td>${r.seq ?? ""}</td><td>${r.source || ""}</td><td><code>${preview}</code></td><td>${r.time || r.occurred_at || ""}</td></tr>`;
+      const preview = JSON.stringify(r.payload || {}).slice(0, 160);
+      const mode = r.source === "security" && r.payload?.mode
+        ? ` ${isolationBadge(r.payload)}`
+        : "";
+      return `<tr><td>${r.seq ?? ""}</td><td>${r.source || ""}${mode}</td><td><code>${escapeHtml(preview)}</code></td><td>${r.time || r.occurred_at || ""}</td></tr>`;
     }).join("") || `<tr><td colspan="4" class="muted">No session log records</td></tr>`;
     setTimeout(() => {
       const btn = document.getElementById("live-btn");
@@ -152,7 +156,7 @@
       <p class="muted">tokens≈${metrics.llm_tokens_est ?? "—"} · turns=${metrics.turn_count ?? "—"} · deny=${metrics.tool_deny_rate ?? "—"}</p>
       <p><button id="live-btn">Live SSE</button> <span id="live-status" class="muted"></span></p>
       <h3>Trajectory</h3>
-      <p><label>Source filter <input id="log-source-filter" placeholder="tool: / skill: / system_prompt" /></label></p>
+      <p><label>Source filter <input id="log-source-filter" placeholder="security / tool: / skill: / system_prompt" /></label></p>
       <table><thead><tr><th>seq</th><th>source</th><th>payload</th><th>at</th></tr></thead><tbody>${records}</tbody></table>
       <h3>Spans</h3>
       <table><thead><tr><th>kind</th><th>ms</th><th>model</th><th>at</th></tr></thead><tbody>${spans}</tbody></table>`;
@@ -179,11 +183,21 @@
 
   async function approvals() {
     const data = await api("/v1/approvals");
-    const rows = (data.approvals || []).map(a =>
-      `<tr><td>${a.id}</td><td>${a.action}</td><td>${a.expires_at || ""}</td>
-       <td><button data-approve="${a.id}">Approve</button>
-           <button class="secondary" data-deny="${a.id}">Deny</button></td></tr>`
-    ).join("") || `<tr><td colspan="4" class="muted">None pending</td></tr>`;
+    const rows = (data.approvals || []).map(a => {
+      const detail = a.params
+        ? escapeHtml(typeof a.params === "string" ? a.params : JSON.stringify(a.params))
+        : "";
+      const label = a.tool
+        ? `${escapeHtml(a.tool)}${detail ? `: ${detail}` : ""}`
+        : escapeHtml(a.action || "");
+      return `<tr>
+        <td><code>${escapeHtml(a.id)}</code></td>
+        <td>${label}</td>
+        <td class="muted">${escapeHtml(a.expires_at || "")}</td>
+        <td><button data-approve="${a.id}">Approve</button>
+            <button class="secondary" data-deny="${a.id}">Deny</button></td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="4" class="muted">None pending</td></tr>`;
     setTimeout(() => {
       document.querySelectorAll("[data-approve]").forEach(btn => btn.onclick = async () => {
         await api(`/v1/approvals/${btn.dataset.approve}/resolve`, { method: "POST", body: JSON.stringify({ approved: true }) });
@@ -194,7 +208,174 @@
         render();
       });
     }, 0);
-    return `<h2>Approvals</h2><table><thead><tr><th>ID</th><th>Action</th><th>Expires</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+    return `<h2>Approvals</h2>
+      <p class="muted">Shell / risky tools create a request here. Approve, then ask the agent to retry.</p>
+      <table><thead><tr><th>ID</th><th>Action</th><th>Expires</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  async function llmPage() {
+    const data = await api("/v1/llm");
+    const providers = Object.entries(data.config?.providers || {}).map(([id, p]) => ({ id, ...p }));
+    const models = Object.entries(data.config?.models || {}).map(([id, m]) => ({ id, ...m }));
+
+    const providerRow = (p, idx) => `
+      <tr data-prov-idx="${idx}">
+        <td><input class="llm-id" value="${escapeHtml(p.id || "")}" placeholder="openrouter" /></td>
+        <td><input class="llm-label" value="${escapeHtml(p.label || "")}" placeholder="OpenRouter" /></td>
+        <td><input class="llm-base-url" value="${escapeHtml(p.base_url || "")}" placeholder="https://…/v1" style="min-width:220px" /></td>
+        <td><input class="llm-api-key-env" value="${escapeHtml(p.api_key_env || "")}" placeholder="OPENROUTER_API_KEY" /></td>
+        <td><input class="llm-api-key" type="password" value="${escapeHtml(p.api_key || "")}" placeholder="(inline key)" autocomplete="off" /></td>
+        <td>${p.api_key_configured === false ? '<span class="warn">key missing</span>' : '<span class="ok">ok</span>'}</td>
+        <td><button type="button" class="secondary llm-remove-prov">×</button></td>
+      </tr>`;
+
+    const modelRow = (m, idx, providerIds) => {
+      const opts = providerIds.map(pid =>
+        `<option value="${escapeHtml(pid)}" ${m.provider === pid ? "selected" : ""}>${escapeHtml(pid)}</option>`
+      ).join("");
+      return `
+      <tr data-model-idx="${idx}">
+        <td><input class="llm-id" value="${escapeHtml(m.id || "")}" placeholder="auto" /></td>
+        <td><input class="llm-label" value="${escapeHtml(m.label || "")}" placeholder="Display name" /></td>
+        <td><select class="llm-provider">${opts}</select></td>
+        <td><input class="llm-model" value="${escapeHtml(m.model || "")}" placeholder="openrouter/auto" style="min-width:180px" /></td>
+        <td><input class="llm-desc" value="${escapeHtml(m.description || "")}" placeholder="optional" style="min-width:160px" /></td>
+        <td><button type="button" class="secondary llm-remove-model">×</button></td>
+      </tr>`;
+    };
+
+    const providerIds = providers.map(p => p.id).filter(Boolean);
+    const html = `
+      <h2>LLM</h2>
+      <div class="llm-help">
+        <p><strong>Provider</strong> = connexion (URL + clé API). <strong>Modèle</strong> = preset référençable par les agents (<code>model: auto</code>).</p>
+        <p><code>openrouter/auto</code> n'est pas un modèle OpenAI : c'est le <em>routeur</em> d'OpenRouter qui choisit automatiquement le modèle selon la requête. Pour un modèle fixe, mets par ex. <code>anthropic/claude-sonnet-4</code>.</p>
+      </div>
+
+      <h3>Providers</h3>
+      <p class="muted">Base URL complète incluant <code>/v1</code>. Clé via variable d'env (recommandé) ou inline.</p>
+      <table class="llm-table" id="llm-providers">
+        <thead><tr>
+          <th>ID</th><th>Label</th><th>Base URL</th><th>API key env</th><th>API key inline</th><th>Status</th><th></th>
+        </tr></thead>
+        <tbody>${providers.map(providerRow).join("") || `<tr><td colspan="7" class="muted">Aucun provider</td></tr>`}</tbody>
+      </table>
+      <button type="button" id="llm-add-prov" class="secondary">+ Provider</button>
+
+      <h3 style="margin-top:1.5rem">Modèles</h3>
+      <p class="muted">Presets utilisés par les agents et le chat. Défaut router : <code>${escapeHtml(data.default_model || "auto")}</code></p>
+      <table class="llm-table" id="llm-models">
+        <thead><tr>
+          <th>ID</th><th>Label</th><th>Provider</th><th>Model ID</th><th>Description</th><th></th>
+        </tr></thead>
+        <tbody>${models.map((m, i) => modelRow(m, i, providerIds)).join("") || `<tr><td colspan="6" class="muted">Aucun modèle</td></tr>`}</tbody>
+      </table>
+      <button type="button" id="llm-add-model" class="secondary">+ Modèle</button>
+
+      <div class="row" style="margin-top:1rem">
+        <button type="button" id="llm-save">Enregistrer</button>
+        <span id="llm-status" class="muted"></span>
+      </div>`;
+
+    setTimeout(() => {
+      const provBody = document.querySelector("#llm-providers tbody");
+      const modelBody = document.querySelector("#llm-models tbody");
+      const status = document.getElementById("llm-status");
+
+      const currentProviderIds = () =>
+        [...provBody.querySelectorAll("tr")].map(tr => tr.querySelector(".llm-id")?.value.trim()).filter(Boolean);
+
+      const refreshModelProviderSelects = () => {
+        const ids = currentProviderIds();
+        modelBody.querySelectorAll("tr").forEach(tr => {
+          const sel = tr.querySelector(".llm-provider");
+          if (!sel) return;
+          const cur = sel.value;
+          sel.innerHTML = ids.map(id => `<option value="${escapeHtml(id)}">${escapeHtml(id)}</option>`).join("");
+          if (ids.includes(cur)) sel.value = cur;
+          else if (ids.length) sel.value = ids[0];
+        });
+      };
+
+      const collectProviders = () => {
+        const out = {};
+        provBody.querySelectorAll("tr").forEach(tr => {
+          const id = tr.querySelector(".llm-id")?.value.trim();
+          if (!id) return;
+          const row = {
+            label: tr.querySelector(".llm-label")?.value.trim() || id,
+            base_url: tr.querySelector(".llm-base-url")?.value.trim()
+          };
+          const env = tr.querySelector(".llm-api-key-env")?.value.trim();
+          const key = tr.querySelector(".llm-api-key")?.value.trim();
+          if (env) row.api_key_env = env;
+          if (key) row.api_key = key;
+          out[id] = row;
+        });
+        return out;
+      };
+
+      const collectModels = () => {
+        const out = {};
+        modelBody.querySelectorAll("tr").forEach(tr => {
+          const id = tr.querySelector(".llm-id")?.value.trim();
+          if (!id) return;
+          const row = {
+            label: tr.querySelector(".llm-label")?.value.trim() || id,
+            provider: tr.querySelector(".llm-provider")?.value,
+            model: tr.querySelector(".llm-model")?.value.trim()
+          };
+          const desc = tr.querySelector(".llm-desc")?.value.trim();
+          if (desc) row.description = desc;
+          out[id] = row;
+        });
+        return out;
+      };
+
+      document.getElementById("llm-add-prov").onclick = () => {
+        const idx = provBody.querySelectorAll("tr").length;
+        provBody.insertAdjacentHTML("beforeend", providerRow({ id: "", label: "", base_url: "" }, idx));
+        provBody.querySelector(`tr[data-prov-idx="${idx}"] .llm-remove-prov`).onclick = (e) => {
+          e.target.closest("tr").remove();
+          refreshModelProviderSelects();
+        };
+        refreshModelProviderSelects();
+      };
+
+      document.getElementById("llm-add-model").onclick = () => {
+        const ids = currentProviderIds();
+        const idx = modelBody.querySelectorAll("tr").length;
+        modelBody.insertAdjacentHTML("beforeend", modelRow({ id: "", label: "", provider: ids[0], model: "" }, idx, ids));
+        modelBody.querySelector(`tr[data-model-idx="${idx}"] .llm-remove-model`).onclick = (e) => {
+          e.target.closest("tr").remove();
+        };
+      };
+
+      provBody.querySelectorAll(".llm-remove-prov").forEach(btn => {
+        btn.onclick = () => { btn.closest("tr").remove(); refreshModelProviderSelects(); };
+      });
+      modelBody.querySelectorAll(".llm-remove-model").forEach(btn => {
+        btn.onclick = () => btn.closest("tr").remove();
+      });
+
+      document.getElementById("llm-save").onclick = async () => {
+        status.textContent = "Saving…";
+        try {
+          await api("/v1/llm", {
+            method: "PUT",
+            body: JSON.stringify({
+              config: { providers: collectProviders(), models: collectModels() }
+            })
+          });
+          status.textContent = "Saved.";
+          setTimeout(() => render(), 400);
+        } catch (e) {
+          status.textContent = e.message;
+        }
+      };
+    }, 0);
+
+    return html;
   }
 
   async function governance() {
@@ -376,6 +557,36 @@
     }
   }
 
+  function isolationBadge(iso) {
+    const mode = isolationMode(iso);
+    if (!mode) return "";
+    const unavailable = isolationField(iso, "available") === false ? " unavailable" : "";
+    return `<span class="isolation-badge isolation-${escapeHtml(mode)}${unavailable}" title="${escapeHtml(isolationTitle(iso))}">${escapeHtml(mode)}</span>`;
+  }
+
+  function isolationField(iso, key) {
+    if (!iso || typeof iso === "string") return undefined;
+    return iso[key] ?? iso[key.replace(/([A-Z])/g, "_$1").toLowerCase()];
+  }
+
+  function isolationMode(iso) {
+    if (!iso) return "";
+    if (typeof iso === "string") return iso;
+    return isolationField(iso, "mode") || "";
+  }
+
+  function isolationTitle(iso) {
+    if (!iso || typeof iso === "string") return iso || "";
+    const parts = [
+      `mode=${isolationField(iso, "mode") || "?"}`,
+      isolationField(iso, "isolation") ? `isolation=${isolationField(iso, "isolation")}` : null,
+      isolationField(iso, "trust") ? `trust=${isolationField(iso, "trust")}` : null,
+      isolationField(iso, "runner") ? `runner=${isolationField(iso, "runner")}` : null,
+      isolationField(iso, "available") === false ? "unavailable" : null
+    ].filter(Boolean);
+    return parts.join(" · ");
+  }
+
   async function agentsPage() {
     const data = await api("/v1/agents");
     const rows = (data.agents || []).map(a =>
@@ -383,6 +594,7 @@
         <td><a href="#/agents/${a.id}">${a.name || a.id}</a></td>
         <td>${a.role || ""}</td>
         <td>${a.team || ""}</td>
+        <td>${isolationBadge(a.execution) || "—"}</td>
         <td>${a.memory_scope || ""}</td>
         <td>${(a.bindings || []).map(b => `${b.surface}:${b.channel_id}`).join(", ") || "—"}</td>
         <td>${a.enabled ? "yes" : "no"}</td>
@@ -406,8 +618,8 @@
     }, 0);
     return `<h2>Agents</h2>
       <p class="muted">Each agent has a soul, private memory scope, and channel bindings (Discord today, extensible).</p>
-      <table><thead><tr><th>Name</th><th>Role</th><th>Team</th><th>Memory</th><th>Bindings</th><th>On</th></tr></thead>
-      <tbody>${rows || "<tr><td colspan=6 class=muted>none</td></tr>"}</tbody></table>
+      <table><thead><tr><th>Name</th><th>Role</th><th>Team</th><th>Mode</th><th>Memory</th><th>Bindings</th><th>On</th></tr></thead>
+      <tbody>${rows || "<tr><td colspan=7 class=muted>none</td></tr>"}</tbody></table>
       <h3>Create agent</h3>
       <form id="agent-create" class="row" style="flex-wrap:wrap;max-width:720px">
         <input id="new-agent-id" placeholder="id (slug)" required />
@@ -419,8 +631,14 @@
   }
 
   async function agentDetail(id) {
-    const data = await api(`/v1/agents/${id}`);
+    const [data, modelsData] = await Promise.all([
+      api(`/v1/agents/${id}`),
+      api("/v1/models").catch(() => ({ models: [] }))
+    ]);
     const a = data.agent;
+    const modelOpts = (modelsData.models || []).map(m =>
+      `<option value="${escapeHtml(m.id)}" ${a.model === m.id ? "selected" : ""}>${escapeHtml(m.label || m.id)}${m.provider_label ? ` · ${escapeHtml(m.provider_label)}` : ""}</option>`
+    ).join("");
     const bindings = (a.bindings || []).map(b =>
       `<tr><td>${b.surface}</td><td>${b.channel_id}</td>
        <td><button data-unbind="${b.surface}|${b.channel_id}" type="button">Remove</button></td></tr>`
@@ -439,6 +657,7 @@
             team: document.getElementById("agent-team").value.trim(),
             description: document.getElementById("agent-desc").value.trim(),
             enabled: document.getElementById("agent-enabled").checked,
+            model: document.getElementById("agent-model").value.trim() || null,
             soul: document.getElementById("agent-soul").value
           })
         });
@@ -488,12 +707,23 @@
         alert("Retained in " + a.memory_scope);
       };
     }, 0);
+    const exec = a.execution || {};
+    const execLine = exec.mode
+      ? `${isolationBadge(exec)} <span class="muted">${escapeHtml(isolationTitle(exec))}</span>`
+      : `<span class="muted">—</span>`;
     return `<h2>Agent · ${a.name || a.id}</h2>
       <p class="muted"><a href="#/agents">← Agents</a> · scope <code>${a.memory_scope}</code></p>
+      <p>Execution mode ${execLine}</p>
       <div class="row" style="flex-wrap:wrap;gap:8px;max-width:720px">
         <label>Name <input id="agent-name" value="${escapeHtml(a.name || "")}" /></label>
         <label>Role <input id="agent-role" value="${escapeHtml(a.role || "")}" /></label>
         <label>Team <input id="agent-team" value="${escapeHtml(a.team || "")}" /></label>
+        <label>Model
+          <select id="agent-model">
+            <option value="">(router default)</option>
+            ${modelOpts}
+          </select>
+        </label>
         <label><input id="agent-enabled" type="checkbox" ${a.enabled ? "checked" : ""} /> Enabled</label>
       </div>
       <p><label>Description<br/><input id="agent-desc" style="width:100%;max-width:720px" value="${escapeHtml(a.description || "")}" /></label></p>
@@ -706,10 +936,31 @@
       });
       (agentsData.agents || []).forEach(a => {
         if (a.enabled === false) return;
-        opts += `<option value="agent:${a.id}">agent:${a.name || a.id}</option>`;
+        const mode = isolationMode(a.execution);
+        opts += `<option value="agent:${a.id}">agent:${a.name || a.id}${mode ? ` · ${mode}` : ""}</option>`;
       });
       targetEl.innerHTML = opts;
       targetEl.value = "role:developer";
+
+      const scrollToBottom = (force = false) => {
+        const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+        if (force || nearBottom) log.scrollTop = log.scrollHeight;
+      };
+
+      const setStatus = (base) => {
+        status.dataset.statusBase = base;
+        const mode = status.dataset.isolationMode;
+        const suffix = mode ? ` · ${mode}` : "";
+        status.textContent = `${base}${suffix}`;
+      };
+
+      const rememberIsolation = (iso) => {
+        const mode = isolationMode(iso);
+        if (!mode) return;
+        status.dataset.isolationMode = mode;
+        status.title = isolationTitle(iso);
+        if (status.dataset.statusBase) setStatus(status.dataset.statusBase);
+      };
 
       const applyTarget = () => {
         const v = targetEl.value || "role:developer";
@@ -720,6 +971,7 @@
           selectedTeam = agent?.team || "";
           selectedRole = agent?.role || "developer";
           channelId = `web-agent-${selectedAgent}`;
+          if (agent?.execution) rememberIsolation(agent.execution);
         } else if (v.startsWith("team:")) {
           const [team, role] = v.slice(5).split("|");
           selectedTeam = team || "";
@@ -734,22 +986,24 @@
       targetEl.onchange = applyTarget;
       applyTarget();
 
-      const scrollToBottom = (force = false) => {
-        const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-        if (force || nearBottom) log.scrollTop = log.scrollHeight;
-      };
-
       const upsertMessage = (msg) => {
         if (!msg || msg.type === "hello") return;
         const tid = msg.thread_id || msg.threadId;
         if (tid && currentThreadId && tid !== currentThreadId) return;
-        if (msg.role === "user" && msg.content && !tid) {
-          // optimistic / channel events without thread still allowed for current view
-        }
         const id = msg.id || `tmp-${Date.now()}`;
-        let el = log.querySelector(`[data-msg-id="${String(id).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"]`);
+        const idSel = String(id).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        let el = log.querySelector(`[data-msg-id="${idSel}"]`);
+        // Reconcile optimistic local-* bubble with the SSE/server user event (different ids).
+        if (!el && msg.role === "user" && msg.content) {
+          el = [...log.querySelectorAll(".msg[data-msg-id^='local-']")].find(
+            (node) => node.dataset.content === msg.content
+          );
+          if (el) el.dataset.msgId = id;
+        }
         const streaming = msg.streaming === true;
         const body = msg.content || (streaming ? "" : "");
+        if (msg.isolation) rememberIsolation(msg.isolation);
+        const mode = isolationMode(msg.isolation) || status.dataset.isolationMode || "";
         const label = msg.role === "assistant" && streaming && !body
           ? "assistant · thinking"
           : (msg.role || "message");
@@ -760,11 +1014,16 @@
           el.innerHTML = `<div class="role"></div><div class="msg-body"></div>`;
           log.appendChild(el);
         }
+        if (body) el.dataset.content = body;
         el.classList.toggle("streaming", streaming);
-        el.querySelector(".role").textContent = label;
+        el.querySelector(".role").innerHTML = `${escapeHtml(label)}${
+          msg.role === "assistant" && mode ? ` ${isolationBadge({ mode, ...(msg.isolation || {}) })}` : ""
+        }`;
         el.querySelector(".msg-body").innerHTML = body
           ? formatMessage(body)
-          : (streaming ? `<span class="thinking">Thinking…</span>` : "");
+          : (streaming
+            ? `<span class="thinking">Thinking…${mode ? ` · <span class="isolation-inline">${escapeHtml(mode)}</span>` : ""}</span>`
+            : "");
         scrollToBottom();
       };
 
@@ -805,15 +1064,39 @@
       const loadThreads = async () => {
         const data = await api("/v1/chat/threads?surface=web");
         const threads = data.threads || [];
-        let html = `<button type="button" class="thread-item new-chat" id="new-thread">+ New chat</button>`;
+        const knownCategories = [...new Set(
+          threads.map(t => (t.category || "").trim()).filter(Boolean)
+        )].sort((a, b) => a.localeCompare(b));
+        const catList = document.getElementById("chat-category-list");
+        if (catList) {
+          catList.innerHTML = knownCategories.map(c => `<option value="${escapeHtml(c)}"></option>`).join("");
+        }
+
+        const groups = new Map();
         threads.forEach(t => {
-          const active = t.id === currentThreadId ? "active" : "";
-          const archived = t.status === "archived" ? "archived" : "";
-          const meta = [t.team, t.role].filter(Boolean).join("/") || "agent";
-          html += `<button class="thread-item ${active} ${archived}" data-thread="${t.id}" title="${escapeHtml(meta)}">
-            <span class="thread-title">${escapeHtml(t.title || t.id.slice(0, 8))}</span>
-            <span class="thread-meta">${escapeHtml(meta)}${t.status === "archived" ? " · archived" : ""}</span>
-          </button>`;
+          const key = (t.category || "").trim() || "Uncategorized";
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(t);
+        });
+        const orderedKeys = [...groups.keys()].sort((a, b) => {
+          if (a === "Uncategorized") return 1;
+          if (b === "Uncategorized") return -1;
+          return a.localeCompare(b);
+        });
+
+        let html = `<button type="button" class="thread-item new-chat" id="new-thread">+ New chat</button>`;
+        orderedKeys.forEach(key => {
+          html += `<div class="thread-group"><h4>${escapeHtml(key)}</h4>`;
+          groups.get(key).forEach(t => {
+            const active = t.id === currentThreadId ? "active" : "";
+            const archived = t.status === "archived" ? "archived" : "";
+            const meta = [t.team, t.role].filter(Boolean).join("/") || "agent";
+            html += `<button class="thread-item ${active} ${archived}" data-thread="${t.id}" title="${escapeHtml(meta)}">
+              <span class="thread-title">${escapeHtml(t.title || t.id.slice(0, 8))}</span>
+              <span class="thread-meta">${escapeHtml(meta)}${t.status === "archived" ? " · archived" : ""}</span>
+            </button>`;
+          });
+          html += `</div>`;
         });
         threadsEl.innerHTML = html || `<p class="muted">No threads yet</p>`;
         const newBtn = document.getElementById("new-thread");
@@ -835,7 +1118,11 @@
       const syncTargetFromThread = (thread) => {
         if (!thread) return;
         channelId = thread.channel_id || "web-default";
-        if (thread.team && thread.role) {
+        const agentChannel = thread.channel_id?.match(/^web-agent-(.+)$/);
+        if (agentChannel) {
+          const agentVal = `agent:${agentChannel[1]}`;
+          if ([...targetEl.options].some(o => o.value === agentVal)) targetEl.value = agentVal;
+        } else if (thread.team && thread.role) {
           const teamVal = `team:${thread.team}|${thread.role}`;
           if ([...targetEl.options].some(o => o.value === teamVal)) targetEl.value = teamVal;
         } else if (thread.role) {
@@ -843,6 +1130,8 @@
           if ([...targetEl.options].some(o => o.value === roleVal)) targetEl.value = roleVal;
         }
         applyTarget();
+        const catInput = document.getElementById("chat-category");
+        if (catInput) catInput.value = thread.category || "";
       };
 
       const loadThread = async () => {
@@ -851,12 +1140,14 @@
         renderMessages(data.messages || []);
         syncTargetFromThread(data.thread);
         const agent = [data.thread?.team, data.thread?.role].filter(Boolean).join("/") || "—";
-        status.textContent = `${data.thread?.title || currentThreadId.slice(0, 8)} · ${agent}`;
+        const cat = data.thread?.category ? ` · ${data.thread.category}` : "";
+        setStatus(`${data.thread?.title || currentThreadId.slice(0, 8)}${cat} · ${agent}`);
         connectStream();
       };
 
       const createThread = async (forceNew = true) => {
         applyTarget();
+        const category = (document.getElementById("chat-category")?.value || "").trim() || null;
         const created = await api("/v1/chat/threads", {
           method: "POST",
           body: JSON.stringify({
@@ -866,6 +1157,7 @@
             team: selectedTeam || null,
             role: selectedRole || "developer",
             agent_id: selectedAgent || null,
+            category,
             title: selectedAgent ? `Chat · ${selectedAgent}` : "New chat"
           })
         });
@@ -882,6 +1174,43 @@
         await loadThread();
         await loadThreads();
       };
+
+      document.getElementById("delete-thread").onclick = async () => {
+        if (!currentThreadId) return;
+        const label = status.textContent?.split(" · ")[0] || currentThreadId.slice(0, 8);
+        if (!confirm(`Delete conversation “${label}”? This cannot be undone.`)) return;
+        await api(`/v1/chat/threads/${currentThreadId}`, { method: "DELETE" });
+        currentThreadId = null;
+        log.innerHTML = "";
+        status.textContent = "select or create a thread";
+        const catInput = document.getElementById("chat-category");
+        if (catInput) catInput.value = "";
+        await loadThreads();
+      };
+
+      let categorySaveTimer = null;
+      document.getElementById("chat-category").addEventListener("change", async (e) => {
+        if (!currentThreadId) return;
+        const category = e.target.value.trim() || null;
+        await api(`/v1/chat/threads/${currentThreadId}`, {
+          method: "PUT",
+          body: JSON.stringify({ category })
+        });
+        await loadThreads();
+        await loadThread();
+      });
+      document.getElementById("chat-category").addEventListener("input", (e) => {
+        clearTimeout(categorySaveTimer);
+        categorySaveTimer = setTimeout(async () => {
+          if (!currentThreadId) return;
+          const category = e.target.value.trim() || null;
+          await api(`/v1/chat/threads/${currentThreadId}`, {
+            method: "PUT",
+            body: JSON.stringify({ category })
+          });
+          await loadThreads();
+        }, 600);
+      });
 
       input.addEventListener("keydown", (e) => {
         if (e.key === "Enter" && !e.shiftKey) {
@@ -944,8 +1273,16 @@
         <div>
           <h2>Chat</h2>
           <p class="muted" id="chat-status">select or create a thread</p>
+          <label class="chat-category-label">
+            <span>Theme / project</span>
+            <input id="chat-category" list="chat-category-list" placeholder="e.g. Atlas, billing, REX" autocomplete="off" />
+            <datalist id="chat-category-list"></datalist>
+          </label>
         </div>
-        <button id="compress-thread" type="button" class="secondary" title="Summarize older messages into context">Compress</button>
+        <div class="chat-header-actions">
+          <button id="compress-thread" type="button" class="secondary" title="Summarize older messages into context">Compress</button>
+          <button id="delete-thread" type="button" class="danger" title="Permanently delete this conversation">Delete</button>
+        </div>
       </div>
       <div class="chat-layout">
         <div class="thread-list" id="thread-list"></div>
@@ -1002,6 +1339,7 @@
       else if (r === "missions") main.innerHTML = await missions();
       else if (r === "approvals") main.innerHTML = await approvals();
       else if (r === "governance") main.innerHTML = await governance();
+      else if (r === "llm") main.innerHTML = await llmPage();
       else if (r === "privacy") main.innerHTML = await privacyPage();
       else if (r === "org") main.innerHTML = await orgPage();
       else if (r === "agents") main.innerHTML = await agentsPage();

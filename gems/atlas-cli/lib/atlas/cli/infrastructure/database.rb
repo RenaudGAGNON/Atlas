@@ -33,13 +33,7 @@ module Atlas
       end
 
       def enable_postgres_json!(db)
-        return unless db.respond_to?(:database_type) && db.database_type == :postgres
-        return if Sequel.respond_to?(:pg_jsonb)
-
-        require "sequel/extensions/pg_json"
-        db.extension :pg_json
-      rescue LoadError => e
-        warn "[atlas] sequel pg_json unavailable: #{e.message}"
+        Atlas::Runtime::SequelSupport.enable_postgres_json!(db)
       end
       module_function :enable_postgres_json!
     end
@@ -56,7 +50,8 @@ module Atlas
           check_active_stubs,
           check_postgres,
           check_redis,
-          check_qdrant
+          check_qdrant,
+          check_firecracker
         ]
         checks << check_neo4j if neo4j_configured?
         checks
@@ -151,6 +146,23 @@ module Atlas
         )
       rescue StandardError => e
         Check.new(name: "qdrant", status: :skip, message: e.message)
+      end
+
+      def check_firecracker
+        require "atlas/tools"
+        sandbox = Atlas::Tools::Sandbox::MicrovmSandbox.new
+        if sandbox.available?
+          Check.new(name: "firecracker", status: :ok, message: "microVM ready (KVM + firecracker + kernel + rootfs)")
+        else
+          miss = sandbox.missing.join(", ")
+          Check.new(
+            name: "firecracker",
+            status: :warn,
+            message: "microVM not ready: #{miss}. Run: bin/install-firecracker (needs /dev/kvm)"
+          )
+        end
+      rescue StandardError => e
+        Check.new(name: "firecracker", status: :warn, message: e.message)
       end
 
       def check_neo4j

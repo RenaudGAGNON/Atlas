@@ -120,6 +120,17 @@ registry.with_context(ctx) do
   failures << "shell altering gems/atlas-* should be denied" unless denied.call(alter)
 end
 
+# EPIC-51/54 — isolation continuum fail-closed (microvm must not silent-host)
+begin
+  micro_runner = Atlas::Tools::Sandbox::Resolver.new.for_profile(
+    Atlas::Tools::SecurityProfile.new(trust: "untrusted", isolation: "microvm")
+  )
+  micro = micro_runner.exec(command: "cat /etc/passwd", cwd: ROOT)
+  failures << "microvm isolation must not silently run on host" if micro.ok
+rescue StandardError => e
+  failures << "sandbox continuum check error: #{e.message}"
+end
+
 begin
   require "atlas/team"
   require "atlas/supervisor"

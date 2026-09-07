@@ -1,6 +1,13 @@
 role: developer
 delegates_to:
   - reviewer
+trust: normal
+isolation: container
+permission_preset: workspace-write
+network_profile: dev-egress
+credential_scopes:
+  - git:repo-write
+  - rubygems:read
 toolset:
   - read_file
   - write_file

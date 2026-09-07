@@ -1,6 +1,10 @@
 role: lead
 orchestrator: true
 delegates_to: []
+trust: trusted
+isolation: process
+permission_preset: workspace-write
+network_profile: deny-all
 toolset:
   - read_file
   - grep

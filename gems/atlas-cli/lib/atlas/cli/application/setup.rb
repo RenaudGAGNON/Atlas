@@ -73,6 +73,7 @@ module Atlas
 
       def next_commands(solo:)
         cmds = ["atlas doctor"]
+        cmds << "bin/install-firecracker            # microVM for untrusted agents"
         if solo
           cmds << "atlas chat --team dev"
         else

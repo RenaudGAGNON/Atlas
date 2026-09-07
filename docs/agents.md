@@ -7,6 +7,7 @@ Un **agent** est une instance opérationnelle : rôle + team + soul + mémoire p
 ```
 config/agents/<id>.yml   # profil
 config/agents/<id>.md    # soul (system prompt)
+config/llm.yml           # providers + modèles (Operator → LLM)
 ```
 
 Exemple :
@@ -20,6 +21,7 @@ agent:
   soul_path: agents/architect.md
   memory_scope: agent:architect
   enabled: true
+  model: auto   # id dans config/llm.yml → llm.models
   bindings:
     - surface: discord
       channel_id: "123456789012345678"
@@ -33,10 +35,47 @@ agent:
 2. `AgentRegistry#resolve_binding` → agent si match
 3. Sinon fallback `OrgRegistry#resolve_channel` (services `org.yml`)
 4. Soul + `memory_scope` injectés dans `BuildContext` pour le tour
+5. Modèle LLM : `thread.model` → `agent.model` → session `/model` → défaut router
+
+## Configuration LLM (`config/llm.yml`)
+
+Deux niveaux distincts :
+
+| Niveau | Rôle | Exemple |
+|--------|------|---------|
+| **Provider** | Connexion HTTP (URL + clé API) | OpenRouter, Ollama local |
+| **Modèle** | Preset référençable (`model: auto`) | `openrouter/auto` sur provider OpenRouter |
+
+```yaml
+llm:
+  providers:
+    openrouter:
+      label: OpenRouter
+      base_url: https://openrouter.ai/api/v1
+      api_key_env: OPENROUTER_API_KEY
+    ollama:
+      label: Ollama (local)
+      base_url: http://localhost:11434/v1
+      api_key: ollama
+
+  models:
+    auto:
+      label: OpenRouter — routage auto
+      provider: openrouter
+      model: openrouter/auto
+    qwen-local:
+      label: Qwen 7B
+      provider: ollama
+      model: qwen2.5:7b
+```
+
+**`openrouter/auto`** : fonctionnalité OpenRouter — leur routeur choisit le modèle automatiquement (ce n'est pas un modèle GPT/Claude fixe). Pour un modèle précis : `anthropic/claude-sonnet-4`, `openai/gpt-4o`, etc.
+
+Édition : Operator UI **#/llm** ou `GET/PUT /v1/llm`.
 
 ## Operator UI
 
-SPA `#/agents` — CRUD, édition soul, bindings Discord/web, recherche/retain mémoire.
+SPA `#/agents` — CRUD, édition soul, **modèle LLM**, bindings Discord/web, recherche/retain mémoire.
 
 API : voir [EPIC-47](epics/EPIC-47-agents.md).
 

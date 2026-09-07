@@ -29,6 +29,13 @@ RSpec.describe Atlas::Team::AgentRegistry do
                         { "surface" => "web", "channel_id" => "web-agent-nova" }
                       ])
       expect(registry.resolve_binding(surface: "web", channel_id: "web-agent-nova").id).to eq("nova")
+
+      updated = registry.update!(agent.id, "model" => "local-ollama")
+      expect(updated.model).to eq("local-ollama")
+
+      secured = registry.update!(agent.id, "trust" => "untrusted", "isolation" => "microvm")
+      expect(secured.trust).to eq("untrusted")
+      expect(secured.isolation).to eq("microvm")
     end
   end
 end

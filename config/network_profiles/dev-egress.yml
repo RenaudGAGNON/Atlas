@@ -1,0 +1,11 @@
+network_profile:
+  id: dev-egress
+  deny_all: false
+  allow_hosts:
+    - github.com
+    - "*.github.com"
+    - rubygems.org
+    - "*.rubygems.org"
+    - npmjs.org
+    - registry.npmjs.org
+  proxy_url: "http://127.0.0.1:19443"

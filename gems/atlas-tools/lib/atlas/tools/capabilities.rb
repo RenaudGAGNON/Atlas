@@ -6,7 +6,7 @@ module Atlas
       ALL = %i[
         fs:read fs:write shell:exec shell:cwd
         net:https memory:read memory:write
-        mcp:external
+        mcp:external secrets:mint
       ].freeze
     end
   end

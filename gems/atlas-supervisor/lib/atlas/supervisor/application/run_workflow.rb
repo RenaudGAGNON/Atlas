@@ -323,6 +323,16 @@ module Atlas
 
           snap = blackboard_store.snapshot(mission_id: mission.id)
           workdir = blackboard_workdir(snap)
+          role_obj = begin
+            @team_registry.role_profile(system_role).value!
+          rescue StandardError
+            nil
+          end
+          security = Atlas::Tools::SessionSecurity.build(
+            surface: :workflow,
+            role: role_obj,
+            cwd: workdir
+          )
           registry.with_context(
             Atlas::Tools::ExecutionContext.new(
               cwd: workdir,
@@ -331,7 +341,8 @@ module Atlas
               team_id: mission.team_id,
               role: system_role,
               blackboard: snap,
-              delegation_bus: delegation_bus
+              delegation_bus: delegation_bus,
+              **security.except(:egress_proxy, :isolation)
             )
           ) do
             turn.call(

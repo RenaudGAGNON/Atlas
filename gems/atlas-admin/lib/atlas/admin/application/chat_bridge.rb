@@ -24,7 +24,13 @@ module Atlas
         )
         @db = db || Atlas::Gateway::Bootstrap.default_db
         @conversation_store = Atlas::Gateway::SequelConversationStore.new(@db)
-        boot = Atlas::Boot.for(surface: :admin, config_root: config_root, load_mcp: false)
+        shell_approval = build_shell_approval(@db)
+        boot = Atlas::Boot.for(
+          surface: :admin,
+          config_root: config_root,
+          load_mcp: false,
+          shell_approval: shell_approval
+        )
         memory_store = begin
           Atlas::Memory::SequelMemoryStore.new(@db)
         rescue StandardError
@@ -71,7 +77,8 @@ module Atlas
           agent_registry: boot.agent_registry,
           role_tools: boot.role_tools,
           conversation_store: @conversation_store,
-          surface: :web
+          surface: :web,
+          config_root: config_root
         )
         @memory_store = memory_store
         @boot = boot
@@ -126,6 +133,18 @@ module Atlas
           store: @conversation_store,
           memory_store: @memory_store
         ).call(thread_id: thread_id)
+      end
+
+      private
+
+      def build_shell_approval(db)
+        return Atlas::Tools::ShellApproval::AutoApprove.new if ENV["ATLAS_AUTO_APPROVE"] == "1"
+
+        human = Atlas::Supervisor::DurableHumanApproval.new(db)
+        Atlas::Tools::ShellApproval::Durable.new(human)
+      rescue StandardError => e
+        warn "[atlas-admin] durable approval unavailable (#{e.class}: #{e.message}) — shell stays deny-by-default"
+        Atlas::Tools::ShellApproval::DenyAll.new
       end
     end
   end

@@ -96,7 +96,8 @@ module Atlas
           role_tools: role_tools,
           delegation_bus: delegation_bus,
           conversation_store: conversation_store,
-          surface: :discord
+          surface: :discord,
+          config_root: config_root
         )
 
         handle_slash = HandleSlashCommand.new(
@@ -136,15 +137,16 @@ module Atlas
 
       def default_db
         require "sequel"
-        url = ENV.fetch("DATABASE_URL", nil)
-        if url && !url.to_s.strip.empty?
-          Sequel.connect(url)
-        else
-          profile = ENV.fetch("ATLAS_PROFILE", "default")
-          path = File.expand_path("~/.atlas/profiles/#{profile}/atlas.db")
-          FileUtils.mkdir_p(File.dirname(path))
-          Sequel.sqlite(path)
-        end
+        db = if (url = ENV.fetch("DATABASE_URL", nil)) && !url.to_s.strip.empty?
+               Sequel.connect(url)
+             else
+               profile = ENV.fetch("ATLAS_PROFILE", "default")
+               path = File.expand_path("~/.atlas/profiles/#{profile}/atlas.db")
+               FileUtils.mkdir_p(File.dirname(path))
+               Sequel.sqlite(path)
+             end
+        Atlas::Runtime::SequelSupport.enable_postgres_json!(db)
+        db
       rescue StandardError
         require "sequel"
         Sequel.sqlite(File.join(Dir.tmpdir, "atlas-gateway-#{Process.pid}.db"))

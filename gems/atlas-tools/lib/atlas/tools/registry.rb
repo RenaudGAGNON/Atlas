@@ -106,12 +106,32 @@ module Atlas
       end
 
       def current_context
-        Thread.current[THREAD_KEY] || ExecutionContext.new
+        Thread.current[THREAD_KEY] || default_execution_context
+      end
+
+      def default_execution_context
+        security = SessionSecurity.build(
+          surface: @capability_context.surface,
+          cwd: Dir.pwd,
+          base_path_policy: @guardrails.path_policy
+        )
+        ExecutionContext.new(
+          cwd: Dir.pwd,
+          shell_approval: @shell_approval,
+          path_policy: security[:path_policy],
+          allow_hosts: security[:allow_hosts].empty? ? @guardrails.allow_hosts : security[:allow_hosts],
+          sandbox_runner: security[:sandbox_runner],
+          security_profile: security[:security_profile],
+          credential_broker: security[:credential_broker],
+          network_env: security[:network_env],
+          taint_tracker: security[:taint_tracker]
+        )
       end
 
       private
 
       def default_shell_approval
+        return ShellApproval::AutoApprove.new if ENV["ATLAS_ALLOW_HOST_SHELL"] == "1"
         return ShellApproval::AutoApprove.new if ENV["ATLAS_AUTO_APPROVE"] == "1"
         return ShellApproval::AutoApprove.new if Atlas::Runtime::ProviderFactory.dev_mock?
         return ShellApproval::AutoApprove.new if ENV["RACK_ENV"] == "test"
