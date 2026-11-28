@@ -1,0 +1,158 @@
+# SDD from brief — analyse → étude Q&A → ADR → archi (HITL) → docs → plan → code/tests/doc
+#
+# Entrées (ATLAS_INPUT_* ou --inputs-file) :
+#   brief              string  — demande / énoncé d'exercice (requis)
+#   linear_issue_id    string  — issue Linear source (optionnel)
+#   discord_thread_id  string  — fil Discord source (optionnel)
+#   repo_url           string  — dépôt cible pour l'implémentation (optionnel)
+#   web_context_urls   array   — URLs à consulter en priorité (optionnel)
+#
+# Gates humaines (mission approve) :
+#   answer_study           — réponses au questionnaire d'étude
+#   validate_architecture  — GO / NO-GO sur l'architecture résumé
+#   validate_plan          — GO / NO-GO sur le plan d'implémentation
+#
+# Doc : docs/sdd-from-brief.md · templates : examples/sdd/
+workflow:
+  id: sdd_from_brief
+  team: dev
+  trigger: manual
+  inputs:
+    brief: string
+    linear_issue_id: string
+    discord_thread_id: string
+    repo_url: string
+    web_context_urls: array
+  steps:
+    # --- Stage 0 : collecte (Linear / Discord / web) ---
+    - id: collect_context
+      type: agent
+      role: architect
+      inputs:
+        - inputs.brief
+        - inputs.linear_issue_id
+        - inputs.discord_thread_id
+        - inputs.web_context_urls
+      outputs:
+        section: artifacts
+        key: context
+
+    # --- Stage 1a : étude + questions (pas encore d'ADR) ---
+    - id: draft_study
+      type: agent
+      depends_on: [collect_context]
+      role: architect
+      inputs: [artifacts.context, inputs.brief]
+      outputs:
+        section: artifacts
+        key: study
+
+    - id: answer_study
+      type: human
+      depends_on: [draft_study]
+      prompt: >-
+        Answer the study questionnaire in artifacts.study (see examples/sdd/study_questions.md).
+        Approve with payload: {"approved": true, "answers": {"Q1": "..."},
+        "constraints": [], "non_scope": [], "impact_metrics": []}
+      outputs:
+        section: artifacts
+        key: study_answers
+
+    # --- Stage 1b : ADR(s) à partir des réponses ---
+    - id: draft_adrs
+      type: agent
+      depends_on: [answer_study]
+      role: architect
+      inputs: [artifacts.study, artifacts.study_answers, artifacts.context]
+      outputs:
+        section: artifacts
+        key: adrs
+
+    # --- Stage 1c : architecture résumé ---
+    - id: draft_architecture
+      type: agent
+      depends_on: [draft_adrs]
+      role: architect
+      inputs: [artifacts.adrs, artifacts.study, artifacts.study_answers]
+      outputs:
+        section: artifacts
+        key: architecture_summary
+
+    - id: validate_architecture
+      type: human
+      depends_on: [draft_architecture]
+      prompt: >-
+        Validate the architecture summary (examples/sdd/architecture_summary.md).
+        Approve with payload: {"approved": true, "feedback": "..."}
+      outputs:
+        section: artifacts
+        key: architecture_validation
+
+    # --- Stage 2 : documentation projet (besoin + solution) ---
+    - id: write_docs
+      type: agent
+      depends_on: [validate_architecture]
+      role: developer
+      inputs:
+        - artifacts.study
+        - artifacts.study_answers
+        - artifacts.adrs
+        - artifacts.architecture_summary
+        - artifacts.architecture_validation
+        - inputs.repo_url
+      outputs:
+        section: artifacts
+        key: docs_paths
+
+    # --- Stage 3 : plan d'implémentation (EPICs / US) ---
+    - id: draft_plan
+      type: agent
+      depends_on: [write_docs]
+      role: architect
+      inputs: [artifacts.adrs, artifacts.architecture_summary, artifacts.docs_paths]
+      outputs:
+        section: artifacts
+        key: implementation_plan
+
+    - id: validate_plan
+      type: human
+      depends_on: [draft_plan]
+      prompt: >-
+        Validate the implementation plan (EPICs/US, AC, waves).
+        Approve with payload: {"approved": true, "feedback": "..."}
+      outputs:
+        section: artifacts
+        key: plan_validation
+
+    # --- Stage 4 : exécution (code + tests) ---
+    - id: implement
+      type: agent
+      depends_on: [validate_plan]
+      role: developer
+      inputs:
+        - artifacts.implementation_plan
+        - artifacts.plan_validation
+        - artifacts.adrs
+        - inputs.repo_url
+      outputs:
+        section: artifacts
+        key: implementation
+
+    - id: review
+      type: agent
+      depends_on: [implement]
+      role: reviewer
+      inputs: [artifacts.implementation, artifacts.implementation_plan]
+      on_reject:
+        retry: implement
+        max: 2
+
+    # --- Stage 5 : maj doc post-implémentation ---
+    - id: update_docs
+      type: agent
+      depends_on: [review]
+      role: developer
+      inputs: [artifacts.docs_paths, artifacts.implementation]
+      outputs:
+        section: artifacts
+        key: docs_updated

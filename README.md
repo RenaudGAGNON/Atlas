@@ -63,6 +63,11 @@ RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas \
 RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas mission run --file examples/missions/oauth.yml
 RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas validate
 RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas chat
+
+# SDD from brief (étude → ADR → archi HITL → docs → plan → code)
+RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas \
+  workflow run examples/workflows/sdd_from_brief.yml --team dev \
+  --inputs-file /path/to/sdd_inputs.json
 ```
 
 Autres surfaces CLI : `admin` (UI opérateur), `gateway` (Discord), `swarm`, `mcp`, `export`, `graph`.
@@ -76,6 +81,7 @@ Les entrées de workflow se passent via `ATLAS_INPUT_*` ou `--inputs-file`.
 | Installation & ops | [`docs/setup.md`](docs/setup.md) |
 | Architecture | [`docs/architecture/hexagonal.md`](docs/architecture/hexagonal.md) |
 | Agents | [`docs/agents.md`](docs/agents.md) |
+| SDD from brief | [`docs/sdd-from-brief.md`](docs/sdd-from-brief.md) |
 | Outils | [`docs/tools.md`](docs/tools.md) |
 | Hooks | [`docs/hooks.md`](docs/hooks.md) |
 | Plugins & canaux | [`docs/plugins.md`](docs/plugins.md) |

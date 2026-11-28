@@ -48,6 +48,28 @@ RSpec.describe Atlas::Workflow::WorkflowYamlLoader do
       expect(workflow.step("export").wait).to eq("48h")
     end
 
+    it "loads sdd_from_brief.yml with human gates" do
+      path = File.join(examples_root, "sdd_from_brief.yml")
+      result = loader.load_file(path)
+
+      expect(result).to be_success
+      workflow = result.value!
+      expect(workflow.id.to_s).to eq("sdd_from_brief")
+      expect(workflow.team).to eq("dev")
+      expect(workflow.steps.map(&:id)).to include(
+        "collect_context",
+        "answer_study",
+        "validate_architecture",
+        "validate_plan",
+        "implement",
+        "update_docs"
+      )
+      expect(workflow.step("answer_study")).to be_human
+      expect(workflow.step("validate_architecture")).to be_human
+      expect(workflow.step("validate_plan")).to be_human
+      expect(workflow.step("review").on_reject[:retry]).to eq("implement")
+    end
+
     it "loads early_stop.min_score" do
       yaml = <<~YAML
         workflow:

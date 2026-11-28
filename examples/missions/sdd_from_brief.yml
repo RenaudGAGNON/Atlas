@@ -1,0 +1,18 @@
+mission:
+  id: sdd-from-brief
+  objective: "SDD from brief: study Q&A, ADRs, architecture HITL, docs, plan, implement"
+  project: atlas
+  constraints:
+    budget_tokens: 1_000_000
+    max_duration: 4h
+  success_criteria:
+    - study_answered
+    - architecture_validated
+    - plan_validated
+    - tests_pass
+    - docs_updated
+  roles:
+    - architect
+    - developer
+    - reviewer
+  workflow: examples/workflows/sdd_from_brief.yml
