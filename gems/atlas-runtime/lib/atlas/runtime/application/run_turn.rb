@@ -212,6 +212,11 @@ module Atlas
 
       def call_llm(turn, messages, tools, on_delta: nil)
         enforce_budget_guard!
+        # BuildContext flattens tool results into a system slot and keeps only
+        # user/assistant in conversation_messages. After a tool round with
+        # intermediate assistant text, the next request would end on a model
+        # turn — Google/Gemini via OpenRouter reject that (HTTP 400).
+        messages = ensure_completion_ends_with_user(messages)
 
         SpanContext.with_child(kind: "llm_round", session_id: turn.session_id, team: nil, role: nil) do |span|
           started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -224,6 +229,23 @@ module Atlas
           })
           response
         end
+      end
+
+      # Providers that route to Gemini (and similar) reject completions whose
+      # last dialog turn is assistant. Append a short user continuation cue.
+      def ensure_completion_ends_with_user(messages)
+        msgs = Array(messages)
+        last_dialog = msgs.reverse.find do |message|
+          role = (message[:role] || message["role"]).to_s
+          %w[user assistant].include?(role)
+        end
+        return msgs if last_dialog.nil?
+        return msgs if (last_dialog[:role] || last_dialog["role"]).to_s == "user"
+
+        msgs + [{
+          role: :user,
+          content: "Continue from the tool results in context. Reply or call more tools as needed."
+        }]
       end
 
       # Executes N tool_calls from one LLM response under a shared tool_round span

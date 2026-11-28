@@ -18,13 +18,38 @@ module Atlas
           String :kind, null: false
           String :content, null: false, text: true
           column :provenance, json_type, null: false, default: "{}"
+          String :status, null: false, default: "active"
+          Integer :access_count, null: false, default: 0
+          DateTime :last_accessed_at, null: true
+          DateTime :expires_at, null: true
+          Float :importance_score, null: false, default: 0.5
           DateTime :created_at, null: false
           DateTime :updated_at, null: false
         end
 
+        ensure_retention_columns!(db)
         db.run(create_fts_index_sql(db)) unless fts_index_exists?(db)
+        ensure_retention_indexes!(db)
 
         db
+      end
+
+      def ensure_retention_columns!(db)
+        cols = db.schema(TABLE).map(&:first)
+        db.alter_table(TABLE) do
+          add_column :status, String, null: false, default: "active" unless cols.include?(:status)
+          add_column :access_count, Integer, null: false, default: 0 unless cols.include?(:access_count)
+          add_column :last_accessed_at, DateTime, null: true unless cols.include?(:last_accessed_at)
+          add_column :expires_at, DateTime, null: true unless cols.include?(:expires_at)
+          add_column :importance_score, Float, null: false, default: 0.5 unless cols.include?(:importance_score)
+        end
+      end
+
+      def ensure_retention_indexes!(db)
+        db.run("CREATE INDEX IF NOT EXISTS memories_status_scope ON memories(status, scope, scope_id)")
+        db.run("CREATE INDEX IF NOT EXISTS memories_expires_at ON memories(expires_at)")
+      rescue StandardError
+        nil
       end
 
       def fts_index_exists?(db)

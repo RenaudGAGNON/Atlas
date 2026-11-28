@@ -1,0 +1,9 @@
+{
+  "title": "Cognition",
+  "description": "Runtime FSM, Memory Fabric, context & router",
+  "pages": [
+    "runtime",
+    "memory-fabric",
+    "context-router"
+  ]
+}

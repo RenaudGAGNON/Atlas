@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "8ad71d9a-c524-4fe8-8b59-8b7ee3770215",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/renaud/dev/Atlas/docs/site/diagrams/atlas-surfaces.architecture.json",
+  "output": "/home/renaud/dev/Atlas/docs/site/public/archify/atlas-surfaces.html",
+  "specification": {
+    "sha256": "c5ed68e6a55bfe19d3eaf922c9f5ed8937703da90588c073e92d1fa34a254662",
+    "bytes": 4623
+  },
+  "artifact": {
+    "sha256": "d7a034a5c804912539af63d91c0e526cb85cfde7e60a39e06463987423c88e43",
+    "bytes": 761669
+  }
+}

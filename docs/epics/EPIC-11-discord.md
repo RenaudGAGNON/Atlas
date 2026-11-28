@@ -36,6 +36,7 @@ Surface Discord texte : DM + guild, pairing, slash commands partagés, streaming
 | Slash commands | `/model`, `/stop`, `/new` — shared registry with CLI |
 | Tool progress | Edit message with streaming status |
 | Response render | ResponseDSL `text` → Discord embed/markdown |
+| Discussion threads | Guild replies open a Discord thread; progress + answer stay in that fil |
 
 ## Config
 
@@ -45,7 +46,12 @@ gateway:
     token_env: DISCORD_BOT_TOKEN
     allowed_users: []
     pairing_enabled: true
+    reply_in_threads: true
 ```
+
+Sur un message guild (hors fil / hors DM), Atlas ouvre un **fil de discussion** Discord
+sur le message utilisateur, puis y poste progress + réponse. Les messages suivants
+dans ce fil restent liés à la même conversation Atlas.
 
 CLI : `atlas gateway start`, `atlas gateway setup`
 
@@ -112,11 +118,60 @@ RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas gateway start
 
 **Restant** : E2E live Discord (token utilisateur) — P3, [index](README.md#reste-à-faire).
 
+## STT léger (audio → texte)
+
+Messages vocaux Discord et fichiers audio joints (ogg/mp3/wav/m4a/webm/…) sont téléchargés puis
+transcrits avant `HandleMessage` / `RunTurn`. Pas de voice channel full-duplex.
+
+```yaml
+gateway:
+  discord:
+    stt:
+      enabled: true
+      provider: onnx            # onnx | openai | whisper_cli
+      model: Xenova/wav2vec2-base-960h
+      onnx_file: onnx/model_quantized.onnx
+```
+
+| Provider | Backend |
+|----------|---------|
+| `onnx` | [onnxruntime-ruby](https://github.com/ankane/onnxruntime-ruby) + Wav2Vec2 CTC (ffmpeg requis). Cache `~/.cache/atlas/onnx/…` |
+| `openai` | Whisper API |
+| `whisper_cli` | whisper.cpp / openai-whisper CLI |
+
+Note : Informers (couche transformers sur onnxruntime) a encore Whisper ASR en `Todo` ;
+le chemin ONNX livré est donc **Wav2Vec2 CTC** (EN par défaut).
+
+- Port : `Atlas::Ports::SpeechToText`
+- Adapters : `OnnxRuntimeStt`, `OpenaiWhisperStt`, `WhisperCliStt`
+- Worker : payload `attachments[]` sur `message_received`
+- Use case : `ResolveInboundAudio` (compose caption + transcript)
+
+## Vision légère (image → texte) — RG-54
+
+Pièces jointes image Discord (png/jpeg/gif/webp/…) sont téléchargées puis décrites via
+`Atlas::Ports::VisionLanguage` avant `HandleMessage` (opt-in).
+
+```yaml
+gateway:
+  discord:
+    vision:
+      enabled: true
+      provider: openai          # openai | openrouter
+      model: gpt-4o-mini
+      api_key_env: OPENAI_API_KEY
+```
+
+- Port : `Atlas::Ports::VisionLanguage`
+- Adapter : `OpenaiChatVision` (chat completions + data URL)
+- Use case : `ResolveInboundImage` (compose caption + `[image]`)
+- Worker : `serialize_media_attachments` (audio + image)
+
 ## Hors scope
 
-- Voice full-duplex
+- Voice channel full-duplex / streaming live
 - Telegram / Slack
-- Rich embeds image/audio (text only v1)
+- Boucle computer-use screenshot → VLM → click (voir RG-58 / EPIC-62)
 
 ## Références
 

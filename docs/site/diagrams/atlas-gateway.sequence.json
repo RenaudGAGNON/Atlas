@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Discord Gateway message path",
+    "subtitle": "pairing \u2192 thread \u2192 RunTurn \u2192 reply stream",
+    "output": "docs/site/public/archify/atlas-gateway.html",
+    "visual_preset": "editorial",
+    "quality_profile": "standard",
+    "viewBox": [
+      1100,
+      614
+    ],
+    "column_fit": "spread",
+    "repository": {
+      "url": "git@github.com:RenaudGAGNON/Atlas.git",
+      "revision": "3243ad878a95618904b5c01e075ddd98468553e5",
+      "link_mode": "local-only"
+    }
+  },
+  "participants": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "User",
+      "sublabel": "Discord"
+    },
+    {
+      "id": "discord",
+      "type": "frontend",
+      "label": "Discord API",
+      "sublabel": "channel"
+    },
+    {
+      "id": "handle",
+      "type": "backend",
+      "label": "HandleMessage",
+      "sublabel": "gateway",
+      "sources": [
+        {
+          "path": "gems/atlas-gateway/lib/atlas/gateway/application/handle_message.rb",
+          "line": 45,
+          "end_line": 55,
+          "label": "HandleMessage"
+        }
+      ]
+    },
+    {
+      "id": "pair",
+      "type": "security",
+      "label": "PairingPolicy",
+      "sublabel": "allowlist",
+      "sources": [
+        {
+          "path": "gems/atlas-gateway/lib/atlas/gateway/application/handle_message.rb",
+          "line": 46,
+          "end_line": 48,
+          "label": "pairing"
+        }
+      ]
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "Conversation",
+      "sublabel": "thread store",
+      "sources": [
+        {
+          "path": "gems/atlas-gateway/lib/atlas/gateway/application/handle_message.rb",
+          "line": 51,
+          "end_line": 55,
+          "label": "conversation"
+        }
+      ]
+    },
+    {
+      "id": "runtime",
+      "type": "backend",
+      "label": "RunTurn",
+      "sublabel": "FSM",
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb",
+          "line": 46,
+          "end_line": 55,
+          "label": "RunTurn"
+        }
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "from": "user",
+      "to": "discord",
+      "y": 170,
+      "label": "message",
+      "variant": "default"
+    },
+    {
+      "id": "m2",
+      "from": "discord",
+      "to": "handle",
+      "y": 206,
+      "label": "dispatch",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m3",
+      "from": "handle",
+      "to": "pair",
+      "y": 242,
+      "label": "authorized?",
+      "variant": "security"
+    },
+    {
+      "id": "m4",
+      "from": "pair",
+      "to": "handle",
+      "y": 278,
+      "label": "ok / challenge",
+      "variant": "return"
+    },
+    {
+      "id": "m5",
+      "from": "handle",
+      "to": "store",
+      "y": 314,
+      "label": "ensure thread",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m6",
+      "from": "store",
+      "to": "handle",
+      "y": 350,
+      "label": "conversation",
+      "variant": "return"
+    },
+    {
+      "id": "m7",
+      "from": "handle",
+      "to": "runtime",
+      "y": 386,
+      "label": "user_message",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m8",
+      "from": "runtime",
+      "to": "handle",
+      "y": 422,
+      "label": "deltas",
+      "variant": "return"
+    },
+    {
+      "id": "m9",
+      "from": "handle",
+      "to": "discord",
+      "y": 458,
+      "label": "reply thread",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m10",
+      "from": "discord",
+      "to": "user",
+      "y": 494,
+      "label": "render",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "discord",
+      "from": 170,
+      "to": 504,
+      "type": "frontend"
+    },
+    {
+      "participant": "handle",
+      "from": 206,
+      "to": 468,
+      "type": "backend"
+    },
+    {
+      "participant": "pair",
+      "from": 237,
+      "to": 288,
+      "type": "security"
+    },
+    {
+      "participant": "store",
+      "from": 309,
+      "to": 360,
+      "type": "database"
+    },
+    {
+      "participant": "runtime",
+      "from": 381,
+      "to": 432,
+      "type": "backend"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Channel auth \u2260 tool auth",
+      "items": [
+        "PairingPolicy gates the gateway surface only",
+        "Tools still pass DispatchPipeline guardrails + PolicyGate"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Thread continuity",
+      "items": [
+        "Guild messages open / reuse a Discord thread",
+        "Conversation store keeps session context for RunTurn"
+      ]
+    }
+  ]
+}

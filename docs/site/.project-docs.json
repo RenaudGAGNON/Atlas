@@ -1,0 +1,28 @@
+{
+  "skill": "project-docs",
+  "engine": "fumadocs",
+  "categories": [
+    "technique",
+    "fonctionnel",
+    "marketing"
+  ],
+  "reserved": [
+    "app",
+    "src",
+    "lib",
+    "public",
+    "content",
+    "diagrams",
+    "node_modules",
+    ".next",
+    "out",
+    "dist",
+    "scripts",
+    "components"
+  ],
+  "archifyOutput": "public/archify",
+  "diagrams": "diagrams",
+  "visualPresetDefault": "editorial",
+  "nextTurbopack": true,
+  "silenceFumadocsHighlight": true
+}

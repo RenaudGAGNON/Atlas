@@ -8,7 +8,7 @@ RSpec.describe Atlas::Router::ResolveModel do
   it "maps task_role to model from YAML rules" do
     resolver = described_class.new(config_path: config_path)
     spec = resolver.call(task: { task_role: "architect" }).value!
-    expect(spec.model).to eq("anthropic/claude-sonnet-4")
+    expect(spec.model).to eq("coder")
   end
 
   it "falls back to global default" do
@@ -20,7 +20,7 @@ RSpec.describe Atlas::Router::ResolveModel do
   it "finds repo config/router.yml by default" do
     resolver = described_class.new
     spec = resolver.call(task: { task_role: "architect" }).value!
-    expect(spec.model).to eq("anthropic/claude-sonnet-4")
+    expect(spec.model).to eq("coder")
   end
 
   it "does not invoke a classifier when YAML already matches" do
@@ -69,8 +69,8 @@ RSpec.describe Atlas::Router::ResolveModel do
     expect(spec.model).to eq("local/test")
   end
 
-  it "keeps the classifier off by default" do
-    expect(described_class.new.classifier_enabled?).to be(false)
+  it "reads classifier.enabled from config/router.yml" do
+    expect(described_class.new.classifier_enabled?).to be(true)
   end
 end
 

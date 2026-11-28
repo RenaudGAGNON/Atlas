@@ -1,0 +1,93 @@
+---
+title: Context & Model Router
+description: Budget de contexte, packing, skills, routage de modèles
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+> Le contexte est un budget borné ; le router choisit le modèle — les deux évitent de saturer RunTurn.
+
+**Generated:** 2026-10-13 02:54:35 +0200
+
+## Takeaway
+
+Avant chaque appel LLM, Atlas **packe** ce qui entre dans la fenêtre (system, mission, mémoire, fichiers, historique) sous un budget tokens, et **route** vers le bon modèle (règles YAML, classifier opt-in, fallback). Sans ça, System One devient cher, lent, et bruyant.
+
+## Rôle
+
+Deux gems complémentaires placées **juste avant** l’appel provider dans `RunTurn` :
+
+| Gem | Rôle |
+|-----|------|
+| `atlas-context` | Décider *quoi* mettre dans la fenêtre sous budget |
+| `atlas-router` | Décider *quel modèle* appeler pour cette tâche |
+
+Elles n’autorisent pas les tools (DispatchPipeline) et n’exécutent pas de DAG (workflows). Elles protègent la **qualité, le coût et la latence** du hot path cognitif.
+
+## Fonctionnement
+
+**Context (`AdaptivePacker` + `BudgetPlan`)** :
+
+1. Collecte candidats : system/soul, mission, mémoire recallée, skills (`SkillCatalog` on-demand), historique, fichiers cités
+2. Score (récence, erreurs tools, citations, pénalité longueur)
+3. Tronque / compress / summarize opt-in jusqu’au budget
+4. Privacy redaction (EPIC-42) peut s’insérer avant `pre_llm_call`
+
+**Router (`ResolveModel`)** :
+
+1. Entrées : `task_role` / `task_type`, défauts mission, règles `config/router.yml` / `config/llm.yml`
+2. Classifier LLM opt-in si ambigu
+3. Chaîne de fallback (OpenRouter → local → mock CI)
+4. Retourne le provider + model id consommés par la factory runtime
+
+## Apport au système
+
+- **Anti-stuffing** : le signal utile survit ; le bruit (vieux tools, dumps) est coupé
+- **Skills à la demande** : pas de SKILL.md permanent dans chaque prompt
+- **Routage économique** : chat léger ≠ revue de code ≠ résumé long
+- **CI déterministe** : mock provider via fallback — tests sans clé cloud
+- **Frontière claire** : packing ≠ policy ; un contexte bien packé ne contourne jamais PolicyGate
+
+## Problème
+
+- Tout coller dans le prompt (« stuffed context ») dégrade la qualité et le coût
+- Un seul modèle pour code, résumé et chat gaspille ou sous-performe
+- Les skills / souvenirs doivent être *à la demande*, pas toujours présents
+
+## Solution
+
+Deux gems complémentaires :
+
+| Gem | Responsabilité |
+|-----|----------------|
+| `atlas-context` | `BudgetPlan`, `AdaptivePacker`, `SkillCatalog`, compression / summarize opt-in |
+| `atlas-router` | `ResolveModel` (rules + mission default), `LlmTaskClassifier` opt-in, fallback chain |
+
+Le packing **score** les messages (récence, erreurs tools, citations, pénalité longueur) pour garder le signal. Le router matche `task_role` / `task_type` (éventuellement classifiés) vers un modèle OpenRouter / local / mock CI.
+
+## Architecture
+
+<ArchifyEmbed
+  src="/archify/atlas-context-router.html"
+  title="Context packing & Model Router"
+  caption="AdaptivePacker + BudgetPlan · ResolveModel + classifier → provider → RunTurn"
+  height={620}
+/>
+
+## Responsabilités (frontières)
+
+| Composant | Fait | Ne fait pas |
+|-----------|------|-------------|
+| Context packing | Tronque / score sous budget | N’autorise pas les tools |
+| Skills | Charge `SKILL.md` on-demand | N’est pas un plugin MCP |
+| Router | Choisit modèle selon role/task | N’exécute pas le DAG |
+| Privacy hook | Redacte avant `pre_llm_call` | Ne remplace pas PolicyGate |
+
+<Callout type="info">
+  Privacy redaction (EPIC-42) s’insère avant l’appel provider — orthogonal au packing. Le control plane tools reste [DispatchPipeline](/docs/technique/control/tools-pipeline).
+</Callout>
+
+## Sources
+
+- `gems/atlas-context` · `gems/atlas-router`
+- `docs/epics/EPIC-04-context-budget.md` · `EPIC-10-router.md` · `EPIC-28-skills-context.md` · `EPIC-33-packing-compress.md`

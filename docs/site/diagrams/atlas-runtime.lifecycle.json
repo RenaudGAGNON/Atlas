@@ -1,0 +1,217 @@
+{
+  "schema_version": 2,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "RunTurn StateMachine",
+    "subtitle": "idle → assemble → LLM → parse → tools → persist",
+    "output": "docs/site/public/archify/atlas-runtime.html",
+    "visual_preset": "editorial",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:RenaudGAGNON/Atlas.git",
+      "revision": "3243ad878a95618904b5c01e075ddd98468553e5",
+      "link_mode": "local-only"
+    }
+  },
+  "lanes": [
+    { "id": "main", "label": "Turn phases" },
+    { "id": "tools", "label": "Tool loop" },
+    { "id": "interrupt", "label": "Interrupt" },
+    { "id": "terminal", "label": "Terminal" }
+  ],
+  "states": [
+    {
+      "id": "idle",
+      "type": "start",
+      "label": "idle",
+      "sublabel": "ready",
+      "lane": "main",
+      "col": 0,
+      "step": "01",
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/domain/state_machine.rb",
+          "line": 18,
+          "end_line": 25,
+          "label": "TRANSITIONS"
+        }
+      ]
+    },
+    {
+      "id": "assembling",
+      "type": "active",
+      "label": "assembling",
+      "sublabel": "begin_turn",
+      "lane": "main",
+      "col": 1,
+      "step": "02",
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb",
+          "line": 126,
+          "end_line": 132,
+          "label": "begin_turn"
+        }
+      ]
+    },
+    {
+      "id": "calling_llm",
+      "type": "active",
+      "label": "calling_llm",
+      "sublabel": "stream",
+      "lane": "main",
+      "col": 2,
+      "step": "03",
+      "tag": "provider",
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb",
+          "line": 138,
+          "end_line": 139,
+          "label": "call_llm"
+        }
+      ]
+    },
+    {
+      "id": "parsing",
+      "type": "decision",
+      "label": "parsing",
+      "sublabel": "stream_complete",
+      "lane": "main",
+      "col": 3,
+      "step": "04",
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/domain/state_machine.rb",
+          "line": 22,
+          "end_line": 22,
+          "label": "parsing"
+        }
+      ]
+    },
+    {
+      "id": "persisting",
+      "type": "active",
+      "label": "persisting",
+      "sublabel": "response_ready",
+      "lane": "main",
+      "col": 4,
+      "step": "05",
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb",
+          "line": 169,
+          "end_line": 172,
+          "label": "persist"
+        }
+      ]
+    },
+    {
+      "id": "executing_tools",
+      "type": "active",
+      "label": "executing_tools",
+      "sublabel": "DispatchPipeline",
+      "lane": "tools",
+      "col": 3,
+      "tag": "rounds",
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb",
+          "line": 145,
+          "end_line": 160,
+          "label": "tool round"
+        }
+      ]
+    },
+    {
+      "id": "interrupted",
+      "type": "waiting",
+      "label": "interrupted",
+      "sublabel": "InterruptTurn",
+      "lane": "interrupt",
+      "col": 2,
+      "tag": "stop",
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/domain/state_machine.rb",
+          "line": 21,
+          "end_line": 21,
+          "label": "interrupted"
+        }
+      ]
+    },
+    {
+      "id": "done",
+      "type": "success",
+      "label": "turn done",
+      "sublabel": "back to idle",
+      "lane": "terminal",
+      "col": 4,
+      "tag": "success",
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/domain/state_machine.rb",
+          "line": 24,
+          "end_line": 24,
+          "label": "turn_persisted"
+        }
+      ]
+    },
+    {
+      "id": "failed",
+      "type": "failure",
+      "label": "tools_failed",
+      "sublabel": "persist error",
+      "lane": "terminal",
+      "col": 3,
+      "tag": "terminal",
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/domain/state_machine.rb",
+          "line": 23,
+          "end_line": 23,
+          "label": "tools_failed"
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    { "from": "idle", "to": "assembling", "label": "begin_turn" },
+    { "from": "assembling", "to": "calling_llm", "label": "context_assembled" },
+    { "from": "calling_llm", "to": "parsing", "label": "stream_complete" },
+    { "from": "calling_llm", "to": "interrupted", "label": "interrupted", "variant": "security" },
+    { "from": "interrupted", "to": "idle", "variant": "dashed" },
+    { "from": "parsing", "to": "executing_tools", "label": "tool_calls_parsed", "variant": "emphasis" },
+    { "from": "parsing", "to": "persisting", "label": "response_ready" },
+    { "from": "executing_tools", "to": "calling_llm", "label": "tools_executed", "variant": "emphasis" },
+    { "from": "executing_tools", "to": "failed", "label": "tools_failed", "variant": "security" },
+    { "from": "failed", "to": "persisting", "variant": "dashed" },
+    { "from": "persisting", "to": "done", "label": "turn_persisted" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Main rail",
+      "items": [
+        "States match Runtime::StateMachine TRANSITIONS exactly",
+        "Text-only replies skip the tool lane via response_ready"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Tool loop",
+      "items": [
+        "tools_executed returns to calling_llm for the next round",
+        "DispatchPipeline remains the only tool execute path"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Stops",
+      "items": [
+        "interrupted resets to idle from calling_llm",
+        "tools_failed still persists then returns to idle"
+      ]
+    }
+  ]
+}

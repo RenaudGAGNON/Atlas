@@ -23,7 +23,9 @@ module Atlas
         conversation_store: nil,
         surface: :discord,
         config_root: nil,
-        model_resolver: nil
+        model_resolver: nil,
+        turn_gate: nil,
+        model_router: nil
       )
         @adapter = adapter
         @pairing_policy = pairing_policy
@@ -39,13 +41,19 @@ module Atlas
         @delegation_bus = delegation_bus
         @conversation_store = conversation_store
         @surface = surface.to_sym
-        @model_resolver = model_resolver || Atlas::Runtime::ModelResolver.new(config_root: config_root)
+        @config_root = config_root || Dir.pwd
+        @model_resolver = model_resolver || Atlas::Runtime::ModelResolver.new(config_root: @config_root)
+        @turn_gate = turn_gate
+        @model_router = model_router
       end
 
-      def call(user_id:, channel_id:, content:, message_id: nil, thread_id: nil)
+      def call(user_id:, channel_id:, content:, message_id: nil, thread_id: nil, in_thread: false, is_dm: false, parent_channel_id: nil)
         unless @pairing_policy.authorized?(user_id: user_id, channel_id: channel_id, surface: :gateway)
           return pairing_flow(user_id: user_id, channel_id: channel_id, content: content, message_id: message_id)
         end
+
+        gated = apply_turn_gate(content: content, channel_id: channel_id, message_id: message_id)
+        return gated if gated
 
         owner = @org_resolver ? @org_resolver.resolve(user_id: user_id, channel_id: channel_id) : @session_registry.owner_for(user_id: user_id)
         thread, conversation, session_id = resolve_thread_and_conversation(
@@ -58,10 +66,29 @@ module Atlas
         role, team = bind_role_and_team(user_id: user_id, thread: thread, owner: owner)
         owner = owner.merge(role: role, team: team)
         agent = bind_agent_context!(owner)
-        registry = registry_for(owner)
+        registry = registry_for(owner, agent: agent)
         persist_user_message(thread, content, message_id)
+
+        delivery_channel_id = ensure_discord_thread!(
+          channel_id: channel_id,
+          message_id: message_id,
+          content: content,
+          in_thread: in_thread,
+          is_dm: is_dm,
+          thread: thread
+        )
+        # Once we moved the Atlas conversation onto the Discord thread id, later
+        # user messages in that thread resolve the same conversation via channel_id.
+        thread = @conversation_store.get_thread(thread[:id]) if @conversation_store && thread
+
         stream_id = SecureRandom.uuid
-        resolved_model = resolve_turn_model(user_id: user_id, thread: thread, agent: agent)
+        resolved_model = resolve_turn_model(
+          user_id: user_id,
+          thread: thread,
+          agent: agent,
+          content: content,
+          role: role
+        )
 
         result = Atlas::Runtime::SpanContext.with_child(
           kind: "session",
@@ -74,7 +101,7 @@ module Atlas
           cap = capability_context_for(registry, ctx, role: role)
           registry.with_capability_context(cap) do
             registry.with_context(ctx) do
-              begin_assistant_stream(channel_id, stream_id, thread, isolation: isolation)
+              begin_assistant_stream(delivery_channel_id, stream_id, thread, isolation: isolation)
               turn_result = @run_turn.call(
                 user_id: user_id,
                 session_id: session_id,
@@ -85,12 +112,12 @@ module Atlas
                 team: team,
                 model: resolved_model.model,
                 llm_provider: resolved_model.provider,
-                on_delta: stream_delta_handler(channel_id, stream_id, thread, isolation: isolation)
+                on_delta: stream_delta_handler(delivery_channel_id, stream_id, thread, isolation: isolation)
               )
               apply_owner_handoff(user_id)
               deliver_turn(
                 turn_result,
-                channel_id,
+                delivery_channel_id,
                 message_id,
                 user_id,
                 thread,
@@ -109,6 +136,56 @@ module Atlas
       end
 
       private
+
+      def apply_turn_gate(content:, channel_id:, message_id:)
+        return nil unless @turn_gate
+
+        result = @turn_gate.call(user_message: content, surface: @surface)
+        if result.failure?
+          warn "[atlas-gateway] turn gate failed: #{result.failure} — continuing to RunTurn"
+          return nil
+        end
+
+        verdict = result.value!
+        warn "[atlas-gateway] turn gate action=#{verdict.action} reason=#{verdict.reason}"
+        return nil if verdict.run?
+
+        if verdict.stop?
+          @adapter.reply(
+            channel_id: channel_id,
+            content: "Stopped.",
+            reference_message_id: message_id
+          )
+          return success(:gated_stop)
+        end
+
+        # skip — do not burn a RunTurn (ambient / chitchat)
+        success(:gated_skip)
+      end
+
+      def ensure_discord_thread!(channel_id:, message_id:, content:, in_thread:, is_dm:, thread:)
+        return channel_id unless @surface == :discord
+        return channel_id if in_thread || is_dm
+        return channel_id if message_id.to_s.empty?
+        return channel_id unless @adapter.respond_to?(:start_thread!)
+        return channel_id if @adapter.respond_to?(:reply_in_threads?) && !@adapter.reply_in_threads?
+
+        created = @adapter.start_thread!(
+          channel_id: channel_id,
+          message_id: message_id,
+          name: content
+        )
+        discord_thread_id = created && created[:discord_thread_id].to_s
+        return channel_id if discord_thread_id.nil? || discord_thread_id.empty?
+
+        if @conversation_store && thread
+          @conversation_store.update_thread!(thread[:id], channel_id: discord_thread_id)
+        end
+        discord_thread_id
+      rescue StandardError => e
+        warn "[atlas-gateway] could not open Discord thread: #{e.message}"
+        channel_id
+      end
 
       def live_chat?
         @adapter.respond_to?(:publish_chat_event)
@@ -236,11 +313,37 @@ module Atlas
         agent
       end
 
-      def resolve_turn_model(user_id:, thread:, agent:)
+      def resolve_turn_model(user_id:, thread:, agent:, content: nil, role: nil)
         ref = thread&.dig(:model).to_s
         ref = agent.model.to_s if ref.empty? && agent&.model
         ref = @session_registry.model_for(user_id: user_id) if ref.empty?
+        if ref.empty?
+          ref = route_model_ref(content: content).to_s
+        end
         @model_resolver.resolve(ref)
+      end
+
+      def route_model_ref(content:)
+        router = model_router
+        return nil unless router
+
+        # Intentionally omit task_role so the decision classifier can choose.
+        result = router.call(task: { objective: content.to_s })
+        return nil unless result.success?
+
+        result.value!.model
+      rescue StandardError => e
+        warn "[atlas-gateway] model router failed: #{e.message}"
+        nil
+      end
+
+      def model_router
+        return @model_router if @model_router
+        return nil unless defined?(Atlas::Router::DecisionFactory)
+
+        @model_router = Atlas::Router::DecisionFactory.build_resolve_model(config_root: @config_root)
+      rescue StandardError
+        nil
       end
 
       def resolve_agent(owner)
@@ -297,8 +400,8 @@ module Atlas
         success(:rejected)
       end
 
-      def registry_for(owner)
-        return @role_tools.for_role(owner[:role]) if @role_tools && owner[:role]
+      def registry_for(owner, agent: nil)
+        return @role_tools.for_role(owner[:role], agent: agent) if @role_tools && owner[:role]
 
         @tool_registry
       end

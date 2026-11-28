@@ -135,7 +135,10 @@ module Atlas
           isolation: h["isolation"],
           permission_preset: h["permission_preset"],
           network_profile: h["network_profile"],
-          credential_scopes: h["credential_scopes"]
+          credential_scopes: h["credential_scopes"],
+          memory: h["memory"],
+          tools_allow: h["tools"] || h["tools_allow"],
+          tools_deny: h["tools"].is_a?(Hash) ? nil : h["tools_deny"]
         )
       end
 

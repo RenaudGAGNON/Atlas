@@ -14,6 +14,10 @@ end
 
 module Atlas
   def self.tool(name, &)
-    Atlas::Tools::Definition.build(name, &)
+    definition = Atlas::Tools::Definition.build(name, &)
+    if defined?(Atlas::Tools::ToolPackLoader)
+      Atlas::Tools::ToolPackLoader.capture_definition!(definition)
+    end
+    definition
   end
 end

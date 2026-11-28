@@ -1,0 +1,19 @@
+{
+  "title": "Technique",
+  "description": "Big picture Atlas Agent OS et architectures par plan / composant",
+  "root": true,
+  "pages": [
+    "index",
+    "composants",
+    "architecture-cible",
+    "stack-cible",
+    "---Control plane---",
+    "control",
+    "---Cognition---",
+    "cognition",
+    "---Orchestration---",
+    "orchestration",
+    "---Surfaces---",
+    "surfaces"
+  ]
+}

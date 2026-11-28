@@ -45,6 +45,9 @@ group :development, :test do
   gem "sqlite3", "~> 2.5"
 end
 
+# Local ONNX STT (ankane/onnxruntime-ruby) — pulled via atlas-gateway
+gem "onnxruntime", ">= 0.9"
+
 gem "bubbletea", "~> 0.1.4", group: :development
 gem "lipgloss", "~> 0.2.2", group: :development
 gem "bubbles", "~> 0.1.1", group: :development

@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "Atlas Memory Fabric",
+    "subtitle": "Retain → hybrid store → scoped recall → reflect lifecycle",
+    "output": "docs/site/public/archify/atlas-memory.html",
+    "visual_preset": "editorial",
+    "quality_profile": "showcase",
+    "viewBox": [1080, 520],
+    "repository": {
+      "url": "git@github.com:RenaudGAGNON/Atlas.git",
+      "revision": "3243ad878a95618904b5c01e075ddd98468553e5",
+      "link_mode": "local-only"
+    }
+  },
+  "stages": [
+    { "label": "Write" },
+    { "label": "Store" },
+    { "label": "Recall" },
+    { "label": "Consume" },
+    { "label": "Lifecycle" }
+  ],
+  "nodes": [
+    {
+      "id": "retain",
+      "type": "backend",
+      "label": "RetainMemory",
+      "sublabel": "scope · type · kind",
+      "stage": 0,
+      "row": 1,
+      "tag": "Record.build",
+      "sources": [
+        {
+          "path": "gems/atlas-memory/lib/atlas/memory/application/retain_memory.rb",
+          "line": 13,
+          "end_line": 28,
+          "label": "retain"
+        }
+      ]
+    },
+    {
+      "id": "pg",
+      "type": "database",
+      "label": "PostgreSQL FTS",
+      "sublabel": "SequelMemoryStore",
+      "stage": 1,
+      "row": 0,
+      "tag": "authoritative",
+      "sources": [
+        {
+          "path": "gems/atlas-memory/lib/atlas/memory/infrastructure/sequel_memory_store.rb",
+          "line": 15,
+          "end_line": 38,
+          "label": "insert"
+        }
+      ]
+    },
+    {
+      "id": "qdrant",
+      "type": "database",
+      "label": "Qdrant",
+      "sublabel": "optional vectors",
+      "stage": 1,
+      "row": 2,
+      "tag": "hybrid",
+      "sources": [
+        {
+          "path": "gems/atlas-memory/lib/atlas/memory/infrastructure/qdrant_memory_adapter.rb",
+          "line": 18,
+          "end_line": 26,
+          "label": "store_vector"
+        }
+      ]
+    },
+    {
+      "id": "recall",
+      "type": "backend",
+      "label": "RecallMemory",
+      "sublabel": "multi-scope query",
+      "stage": 2,
+      "row": 0,
+      "tag": "scopes",
+      "sources": [
+        {
+          "path": "gems/atlas-memory/lib/atlas/memory/application/recall_memory.rb",
+          "line": 12,
+          "end_line": 20,
+          "label": "RecallMemory"
+        }
+      ]
+    },
+    {
+      "id": "rrf",
+      "type": "backend",
+      "label": "RRF fusion",
+      "sublabel": "FTS ⊕ vectors",
+      "stage": 2,
+      "row": 2,
+      "tag": "hybrid",
+      "sources": [
+        {
+          "path": "gems/atlas-memory/lib/atlas/memory/infrastructure/qdrant_memory_adapter.rb",
+          "line": 29,
+          "end_line": 34,
+          "label": "recall"
+        }
+      ]
+    },
+    {
+      "id": "pack",
+      "type": "backend",
+      "label": "Context pack",
+      "sublabel": "RunTurn budget",
+      "stage": 3,
+      "row": 1,
+      "tag": "consume",
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb",
+          "line": 46,
+          "end_line": 55,
+          "label": "RunTurn"
+        }
+      ]
+    },
+    {
+      "id": "reflect",
+      "type": "messagebus",
+      "label": "ReflectJob",
+      "sublabel": "periodic distill",
+      "stage": 4,
+      "row": 0,
+      "tag": "lifecycle",
+      "sources": [
+        {
+          "path": "gems/atlas-memory/lib/atlas/memory/application/reflect_job.rb",
+          "line": 15,
+          "end_line": 28,
+          "label": "ReflectJob"
+        }
+      ]
+    },
+    {
+      "id": "layout",
+      "type": "cloud",
+      "label": "Disk layout",
+      "sublabel": "~/.atlas/memory",
+      "stage": 4,
+      "row": 2,
+      "tag": "L0",
+      "sources": [
+        {
+          "path": "gems/atlas-memory/lib/atlas/memory/application/project_memory_layout.rb",
+          "line": 12,
+          "end_line": 25,
+          "label": "layout"
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "retain-pg",
+      "from": "retain",
+      "to": "pg",
+      "label": "FTS row",
+      "classification": "durable record",
+      "variant": "emphasis"
+    },
+    {
+      "id": "retain-qdrant",
+      "from": "retain",
+      "to": "qdrant",
+      "label": "embed if available",
+      "classification": "optional vector",
+      "variant": "dashed"
+    },
+    {
+      "id": "pg-recall",
+      "from": "pg",
+      "to": "recall",
+      "label": "FTS hits",
+      "classification": "scoped text",
+      "variant": "emphasis"
+    },
+    {
+      "id": "qdrant-rrf",
+      "from": "qdrant",
+      "to": "rrf",
+      "label": "vector hits",
+      "classification": "similarity",
+      "variant": "dashed"
+    },
+    {
+      "id": "recall-rrf",
+      "from": "recall",
+      "to": "rrf",
+      "label": "fuse ranks",
+      "classification": "RRF",
+      "variant": "default",
+      "labelDy": 28
+    },
+    {
+      "id": "rrf-pack",
+      "from": "rrf",
+      "to": "pack",
+      "label": "ranked context",
+      "classification": "prompt pack",
+      "variant": "emphasis"
+    },
+    {
+      "id": "recall-pack",
+      "from": "recall",
+      "to": "pack",
+      "label": "FTS-only",
+      "classification": "no Qdrant",
+      "variant": "dashed"
+    },
+    {
+      "id": "reflect-retain",
+      "from": "reflect",
+      "to": "retain",
+      "label": "distilled facts",
+      "classification": "lifecycle write",
+      "variant": "dashed",
+      "route": "top-channel"
+    },
+    {
+      "id": "pack-layout",
+      "from": "pack",
+      "to": "layout",
+      "label": "L0 project",
+      "classification": "disk projection",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Write path",
+      "items": [
+        "RetainMemory builds a scoped Record then persists via SequelMemoryStore",
+        "QdrantMemoryAdapter mirrors vectors when QDRANT_URL is available; otherwise FTS-only"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Recall path",
+      "items": [
+        "RecallMemory queries one or more scopes",
+        "Hybrid recall fuses FTS and vector ranks; missing Qdrant keeps the FTS path into context pack"
+      ]
+    },
+    {
+      "dot": "orange",
+      "title": "Lifecycle",
+      "items": [
+        "ReflectJob periodically distills project memory back into retain",
+        "Disk layout under ~/.atlas/memory projects L0 files beside the DB"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,259 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Message \u2192 reply end-to-end",
+    "subtitle": "Surface Boot \u2192 HandleMessage / RunWorkflow \u2192 RunTurn \u2192 tools \u2192 memory",
+    "output": "docs/site/public/archify/atlas-e2e.html",
+    "visual_preset": "editorial",
+    "quality_profile": "standard",
+    "viewBox": [
+      1180,
+      670
+    ],
+    "column_fit": "spread",
+    "repository": {
+      "url": "git@github.com:RenaudGAGNON/Atlas.git",
+      "revision": "3243ad878a95618904b5c01e075ddd98468553e5",
+      "link_mode": "local-only"
+    }
+  },
+  "participants": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "User",
+      "sublabel": "channel"
+    },
+    {
+      "id": "boot",
+      "type": "backend",
+      "label": "Boot",
+      "sublabel": "surface",
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/boot.rb",
+          "line": 25,
+          "end_line": 36,
+          "label": "Boot.for"
+        }
+      ]
+    },
+    {
+      "id": "orch",
+      "type": "backend",
+      "label": "Handle / Workflow",
+      "sublabel": "S1 or S2",
+      "sources": [
+        {
+          "path": "gems/atlas-gateway/lib/atlas/gateway/application/handle_message.rb",
+          "line": 45,
+          "end_line": 55,
+          "label": "HandleMessage"
+        }
+      ]
+    },
+    {
+      "id": "mem",
+      "type": "database",
+      "label": "Memory",
+      "sublabel": "recall",
+      "sources": [
+        {
+          "path": "gems/atlas-memory/lib/atlas/memory/application/recall_memory.rb",
+          "line": 12,
+          "end_line": 20,
+          "label": "RecallMemory"
+        }
+      ]
+    },
+    {
+      "id": "runtime",
+      "type": "backend",
+      "label": "RunTurn",
+      "sublabel": "FSM",
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb",
+          "line": 46,
+          "end_line": 55,
+          "label": "RunTurn"
+        }
+      ]
+    },
+    {
+      "id": "pipe",
+      "type": "security",
+      "label": "DispatchPipeline",
+      "sublabel": "gates",
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/dispatch_pipeline.rb",
+          "line": 26,
+          "end_line": 61,
+          "label": "dispatch"
+        }
+      ]
+    },
+    {
+      "id": "llm",
+      "type": "cloud",
+      "label": "LLM",
+      "sublabel": "provider",
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb",
+          "line": 213,
+          "end_line": 218,
+          "label": "call_llm"
+        }
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "id": "e1",
+      "from": "user",
+      "to": "boot",
+      "y": 170,
+      "label": "event",
+      "variant": "default"
+    },
+    {
+      "id": "e2",
+      "from": "boot",
+      "to": "orch",
+      "y": 208,
+      "label": "resolve agent",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e3",
+      "from": "orch",
+      "to": "mem",
+      "y": 246,
+      "label": "recall",
+      "variant": "dashed"
+    },
+    {
+      "id": "e4",
+      "from": "mem",
+      "to": "orch",
+      "y": 284,
+      "label": "hits",
+      "variant": "return"
+    },
+    {
+      "id": "e5",
+      "from": "orch",
+      "to": "runtime",
+      "y": 322,
+      "label": "user_message",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e6",
+      "from": "runtime",
+      "to": "llm",
+      "y": 360,
+      "label": "complete",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e7",
+      "from": "llm",
+      "to": "runtime",
+      "y": 398,
+      "label": "tool_calls/text",
+      "variant": "return"
+    },
+    {
+      "id": "e8",
+      "from": "runtime",
+      "to": "pipe",
+      "y": 436,
+      "label": "pipeline gates",
+      "variant": "security"
+    },
+    {
+      "id": "e9",
+      "from": "pipe",
+      "to": "runtime",
+      "y": 474,
+      "label": "tool results",
+      "variant": "return"
+    },
+    {
+      "id": "e10",
+      "from": "runtime",
+      "to": "mem",
+      "y": 512,
+      "label": "retain",
+      "variant": "dashed"
+    },
+    {
+      "id": "e11",
+      "from": "runtime",
+      "to": "user",
+      "y": 550,
+      "label": "reply",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "boot",
+      "from": 170,
+      "to": 223,
+      "type": "backend"
+    },
+    {
+      "participant": "orch",
+      "from": 208,
+      "to": 337,
+      "type": "backend"
+    },
+    {
+      "participant": "mem",
+      "from": 241,
+      "to": 294,
+      "type": "database"
+    },
+    {
+      "participant": "runtime",
+      "from": 322,
+      "to": 560,
+      "type": "backend"
+    },
+    {
+      "participant": "llm",
+      "from": 355,
+      "to": 408,
+      "type": "cloud"
+    },
+    {
+      "participant": "pipe",
+      "from": 431,
+      "to": 484,
+      "type": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Single composition root",
+      "items": [
+        "Every surface enters via Atlas::Boot.for(surface:)",
+        "Orchestration chooses HandleMessage (S1) or RunWorkflow (S2)"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Fail-closed tools",
+      "items": [
+        "DispatchPipeline is the only execute path for LLM tools",
+        "Memory retain is async and does not bypass policy"
+      ]
+    }
+  ]
+}

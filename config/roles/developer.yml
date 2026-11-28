@@ -18,5 +18,9 @@ toolset:
   - echo
   - todo
   - invoke_subagent
+  - text.normalize
+  - text.extract_urls
+  - text.slugify
+  - sandbox.run_script
 forbidden: []
 system_prompt_template: roles/developer.md

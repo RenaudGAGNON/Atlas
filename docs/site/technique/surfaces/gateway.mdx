@@ -1,0 +1,88 @@
+---
+title: Gateway Discord
+description: HandleMessage, pairing, threads, conversation store, streaming
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+> Surface System One principale : message canal → pairing → thread → `RunTurn` → reply stream.
+
+**Generated:** 2026-10-13 02:54:35 +0200
+
+## Takeaway
+
+`atlas-gateway` adapte Discord (et futurs canaux plugin) au contrat Boot `surface: :gateway`. Il gère l’**auth canal** et le **confort conversationnel** (threads, store, stream). Il ne décide pas des droits tools — c’est le [pipeline](/docs/technique/control/tools-pipeline).
+
+## Rôle
+
+Le gateway est la **surface humaine System One** principale. Adapter Discord (aujourd’hui) au cœur Atlas : authentifier *qui parle sur le canal*, maintenir une conversation (thread + store), streamer la réponse. Port cible : `Ports::ChannelAdapter` — Telegram/Slack = nouvel adapter, Core inchangé.
+
+## Fonctionnement
+
+`HandleMessage` :
+
+1. **PairingPolicy** — allowlist / challenge ; refuse les users non pairés
+2. **Résolution org** — owner, team, session (bindings agent)
+3. **Thread Discord** (guild) — isole la demande ; DM selon config
+4. **Conversation store** — `chat_threads`, compress idle
+5. **RunTurn** — streaming deltas / progress Operator
+6. **Reply** — dans le fil ; slash `/new` `/stop` `/model` `/team` pour le contrôle session
+
+Audio / attachments : résolution inbound (ex. STT) avant le tour si configuré — toujours hors PolicyGate tools.
+
+## Apport au système
+
+- **Salon lisible** : un fil par demande au lieu d’un dump channel
+- **Auth au bon niveau** : pairing ≠ `shell:exec` ; un user pairé reste sous guardrails
+- **Même cerveau** : Discord et CLI partagent Boot + RunTurn + pipeline
+- **Extensibilité canal** : nouveau réseau social = adapter, pas fork du runtime
+
+## Problème
+
+Sans gateway dédié :
+
+- chaque canal réinvente pairing / sessions ;
+- les réponses polluent le channel principal ;
+- on confond « user Discord autorisé » et « shell:exec allow ».
+
+## Solution
+
+`HandleMessage` :
+
+1. Vérifie `PairingPolicy` (allowlist / challenge)
+2. Résout owner org / team / session
+3. Assure un thread Discord (guild) + conversation store
+4. Appelle `RunTurn` avec streaming
+5. Rend la réponse dans le fil
+
+Les DM peuvent skip le thread selon config ; les guildes isolent chaque demande dans un fil pour garder le salon lisible.
+
+## Sequence
+
+<ArchifyEmbed
+  src="/archify/atlas-gateway.html"
+  title="Discord Gateway message path"
+  caption="User → Discord → HandleMessage → PairingPolicy → conversation store → RunTurn → reply thread"
+  height={640}
+/>
+
+## Capacités
+
+| Capacité | Détail |
+|----------|--------|
+| Pairing | Allowlist + challenge ; surface `:gateway` |
+| Slash | `/new` `/stop` `/model` `/team` |
+| Threads | Fil ouvert sur le message user (guild) |
+| Store | `chat_threads` + compress idle |
+| Org | Session resolver équipe / service |
+| Stream | Deltas Operator / progress |
+
+<Callout type="info">
+  Contrat réactif partagé avec le cron : [System One](/docs/technique/orchestration/system-one). Un canal Telegram/Slack = nouveau adapter `Ports::ChannelAdapter` — le Core ne change pas.
+</Callout>
+
+## Sources
+
+- `gems/atlas-gateway/lib/atlas/gateway/application/handle_message.rb`
+- `config/gateway/discord.yml`
+- `docs/epics/EPIC-11-discord.md`

@@ -46,6 +46,7 @@ module Atlas
         return Atlas::Response.denied("hook denied: #{hook.reason}") if hook.deny?
 
         params = hook.params || params if hook.modify? || hook.params
+        params = resolve_secrets(params)
         if name.to_s == "shell"
           shell_hook = @hook_runner.emit(event: "before_shell_execution", payload: { tool: name, params: params })
           return Atlas::Response.denied("hook denied: #{shell_hook.reason}") if shell_hook.deny?
@@ -295,6 +296,30 @@ module Atlas
         skill&.path
       rescue StandardError
         nil
+      end
+
+      def resolve_secrets(params)
+        broker = @current_context.respond_to?(:credential_broker) ? @current_context.credential_broker : nil
+        return params unless broker
+
+        agent_id = @current_context.respond_to?(:agent_id) ? @current_context.agent_id : nil
+        session_id = Thread.current[:atlas_session_id]
+        audit = lambda do |**meta|
+          Atlas::Runtime::SessionLogRecorder.append_current(
+            source: "secrets:mint",
+            payload: meta.transform_keys(&:to_s)
+          )
+        rescue StandardError
+          nil
+        end
+        SecretRefResolver.new(
+          broker: broker,
+          agent_id: agent_id,
+          session_id: session_id,
+          audit: audit
+        ).resolve_params(params)
+      rescue StandardError
+        params
       end
 
       def serialize_tool_response(response)

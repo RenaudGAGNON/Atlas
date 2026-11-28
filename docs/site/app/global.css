@@ -1,0 +1,67 @@
+@import '../styles/tokens.css';
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+
+/*
+ * Docs chrome overrides — append AFTER fumadocs preset in global.css.
+ * Removes outer gutters, narrows sidebar/TOC, lets the article fill main.
+ */
+@media (min-width: 768px) {
+  #nd-docs-layout:has(.md\:layout\:\[--fd-sidebar-width\:268px\]) {
+    --fd-sidebar-width: 12.5rem; /* 200px */
+  }
+}
+
+@media (min-width: 1280px) {
+  #nd-docs-layout:has(.xl\:layout\:\[--fd-toc-width\:268px\]) {
+    --fd-toc-width: 9.5rem; /* 152px */
+  }
+}
+
+#nd-docs-layout {
+  grid-template:
+    'sidebar sidebar header toc toc'
+    'sidebar sidebar toc-popover toc toc'
+    'sidebar sidebar main toc toc'
+    1fr /
+    0
+    var(--fd-sidebar-col)
+    minmax(0, 1fr)
+    var(--fd-toc-width)
+    0 !important;
+}
+
+#nd-docs-layout #nd-page {
+  max-width: none;
+  width: 100%;
+  padding-inline: 2.5rem;
+}
+
+@media (min-width: 1280px) {
+  #nd-docs-layout #nd-page {
+    padding-inline: 4rem;
+  }
+}
+
+#nd-docs-layout[data-sidebar-collapsed='true'] {
+  grid-template:
+    'sidebar sidebar header toc toc'
+    'sidebar sidebar toc-popover toc toc'
+    'sidebar sidebar main toc toc'
+    1fr /
+    0
+    var(--fd-sidebar-col)
+    minmax(0, 1fr)
+    var(--fd-toc-width)
+    0 !important;
+}

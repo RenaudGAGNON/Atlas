@@ -35,7 +35,16 @@ RSpec.describe Atlas::Gateway::PairingPolicy do
 end
 
 RSpec.describe Atlas::Gateway::HandleMessage do
-  let(:adapter) { instance_double(Atlas::Gateway::DiscordAdapter, reply: nil, send_message: "msg-1", edit_message: nil) }
+  let(:adapter) do
+    instance_double(
+      Atlas::Gateway::DiscordAdapter,
+      reply: nil,
+      send_message: "msg-1",
+      edit_message: nil,
+      reply_in_threads?: true,
+      start_thread!: nil
+    )
+  end
   let(:policy) { Atlas::Gateway::PairingPolicy.new(allowed_users: ["ok-user"], pairing_code: "PAIR-1") }
   let(:sessions) { Atlas::Gateway::SessionRegistry.new }
   let(:run_turn) do
@@ -97,6 +106,53 @@ RSpec.describe Atlas::Gateway::HandleMessage do
     expect(adapter).to have_received(:reply).with(
       hash_including(channel_id: "ch-1", content: "hello")
     )
+  end
+
+  it "opens a Discord thread and posts the reply inside it" do
+    allow(adapter).to receive(:start_thread!).and_return(discord_thread_id: "thread-42", name: "hello")
+
+    handler.call(
+      user_id: "ok-user",
+      channel_id: "ch-1",
+      content: "hello",
+      message_id: "msg-7",
+      in_thread: false,
+      is_dm: false
+    )
+
+    expect(adapter).to have_received(:start_thread!).with(
+      hash_including(channel_id: "ch-1", message_id: "msg-7", name: "hello")
+    )
+    expect(adapter).to have_received(:reply).with(
+      hash_including(channel_id: "thread-42", content: "hello")
+    )
+  end
+
+  it "does not open a thread for DMs or existing Discord threads" do
+    handler.call(user_id: "ok-user", channel_id: "ch-1", content: "hi", message_id: "m1", is_dm: true)
+    handler.call(user_id: "ok-user", channel_id: "thread-1", content: "hi", message_id: "m2", in_thread: true)
+
+    expect(adapter).not_to have_received(:start_thread!)
+  end
+
+  it "skips RunTurn when turn gate returns skip" do
+    gate = lambda { |**|
+      Atlas::Types::ResultMixin.success(
+        Atlas::Router::TurnGate::Verdict.new(action: :skip, decision: nil, reason: "test")
+      )
+    }
+    gated = described_class.new(
+      adapter: adapter,
+      pairing_policy: policy,
+      session_registry: sessions,
+      run_turn: run_turn,
+      tool_registry: tool_registry,
+      turn_gate: gate
+    )
+
+    result = gated.call(user_id: "ok-user", channel_id: "ch-1", content: "lol")
+    expect(result.value!).to eq(:gated_skip)
+    expect(run_turn).not_to have_received(:call)
   end
 end
 

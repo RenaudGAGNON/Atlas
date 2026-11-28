@@ -17,6 +17,7 @@ series: atlas-orchestration
 series_part: 2
 ---
 
+
 # Workflows agents en production : checkpoints, étapes humaines et reprise après échec
 
 *L'article 1 posait où le LLM intervient. Celui-ci répond à : que se passe-t-il quand le process plante, ou quand un humain doit approuver ?*

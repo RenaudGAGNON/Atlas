@@ -1,0 +1,93 @@
+/*
+ * Project Docs shared palette.
+ * Imported by the Fumadocs root layout. Keep Archify embeds on "editorial"
+ * (or one site-wide preset) so chrome + diagrams feel related.
+ */
+
+:root {
+  --pd-accent: hsl(222 76% 42%);
+  --pd-accent-fg: hsl(0 0% 100%);
+  --pd-surface: hsl(210 20% 98%);
+  --pd-surface-2: hsl(210 16% 94%);
+  --pd-border: hsl(214 16% 84%);
+  --pd-text: hsl(222 28% 12%);
+  --pd-text-muted: hsl(215 12% 42%);
+  --pd-success: hsl(152 60% 36%);
+  --pd-warn: hsl(38 92% 42%);
+  --pd-danger: hsl(0 72% 46%);
+  --pd-diagram-bg: hsl(210 20% 99%);
+  --pd-radius: 0.75rem;
+
+  --pd-cat-technique: var(--pd-accent);
+  --pd-cat-fonctionnel: hsl(234 64% 48%);
+  --pd-cat-marketing: hsl(198 72% 38%);
+
+  /* Fumadocs mapping */
+  --color-fd-background: var(--pd-surface);
+  --color-fd-foreground: var(--pd-text);
+  --color-fd-muted: var(--pd-surface-2);
+  --color-fd-muted-foreground: var(--pd-text-muted);
+  --color-fd-border: var(--pd-border);
+  --color-fd-primary: var(--pd-accent);
+  --color-fd-primary-foreground: var(--pd-accent-fg);
+  --color-fd-secondary: var(--pd-surface-2);
+  --color-fd-secondary-foreground: var(--pd-text);
+  --color-fd-accent: var(--pd-surface-2);
+  --color-fd-accent-foreground: var(--pd-text);
+  --color-fd-ring: var(--pd-accent);
+  --color-fd-card: var(--pd-surface);
+  --color-fd-card-foreground: var(--pd-text);
+}
+
+.dark {
+  --pd-accent: hsl(217 84% 68%);
+  --pd-accent-fg: hsl(222 40% 10%);
+  --pd-surface: hsl(222 22% 8%);
+  --pd-surface-2: hsl(222 18% 12%);
+  --pd-border: hsl(215 14% 22%);
+  --pd-text: hsl(210 20% 94%);
+  --pd-text-muted: hsl(215 12% 64%);
+  --pd-success: hsl(152 55% 48%);
+  --pd-warn: hsl(38 90% 55%);
+  --pd-danger: hsl(0 75% 60%);
+  --pd-diagram-bg: hsl(222 20% 10%);
+
+  --pd-cat-technique: var(--pd-accent);
+  --pd-cat-fonctionnel: hsl(234 70% 72%);
+  --pd-cat-marketing: hsl(198 70% 62%);
+
+  --color-fd-background: var(--pd-surface);
+  --color-fd-foreground: var(--pd-text);
+  --color-fd-muted: var(--pd-surface-2);
+  --color-fd-muted-foreground: var(--pd-text-muted);
+  --color-fd-border: var(--pd-border);
+  --color-fd-primary: var(--pd-accent);
+  --color-fd-primary-foreground: var(--pd-accent-fg);
+  --color-fd-secondary: var(--pd-surface-2);
+  --color-fd-secondary-foreground: var(--pd-text);
+  --color-fd-accent: var(--pd-surface-2);
+  --color-fd-accent-foreground: var(--pd-text);
+  --color-fd-ring: var(--pd-accent);
+  --color-fd-card: var(--pd-surface-2);
+  --color-fd-card-foreground: var(--pd-text);
+}
+
+.pd-archify-frame {
+  border: 1px solid var(--pd-border);
+  border-radius: var(--pd-radius);
+  background: var(--pd-surface-2);
+  overflow: hidden;
+}
+
+.pd-archify-frame iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: var(--pd-diagram-bg);
+}
+
+.pd-archify-caption {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  color: var(--pd-text-muted);
+}

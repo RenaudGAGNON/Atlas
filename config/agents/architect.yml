@@ -13,6 +13,8 @@ agent:
   permission_preset: read-only
   network_profile: deny-all
   credential_scopes: []
+  memory:
+    cross_conversation: true
   bindings:
     - surface: discord
       channel_id: "1544152573441876039"

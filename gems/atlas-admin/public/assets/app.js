@@ -781,12 +781,71 @@
       `<tr><td>${s.id}</td><td>${s.team}</td><td>${s.orchestrator_role || ""}</td><td>${(s.discord_channels || []).join(", ")}</td></tr>`
     ).join("");
     return `<h2>Org</h2>
+      ${discordGatewaySection(gateway)}
       <h3>Teams</h3><table><thead><tr><th>ID</th><th>Workflows</th></tr></thead><tbody>${teamRows}</tbody></table>
       <h3>Roles</h3><table><thead><tr><th>ID</th><th>Toolset</th><th>Soul</th></tr></thead><tbody>${roleRows}</tbody></table>
       <h3>Services</h3><table><thead><tr><th>ID</th><th>Team</th><th>Orchestrator</th><th>Channels</th></tr></thead><tbody>${svcRows || "<tr><td colspan=4 class=muted>none</td></tr>"}</tbody></table>
-      <h3>Gateway</h3><pre>${JSON.stringify(gateway, null, 2)}</pre>
       <h3>Swarm</h3><pre>${JSON.stringify(swarm, null, 2)}</pre>
       <h3>Cron</h3><pre>${JSON.stringify(cron, null, 2)}</pre>`;
+  }
+
+  function discordGatewaySection(gateway) {
+    if (!gateway || !Object.keys(gateway).length) {
+      return `<h3>Discord</h3><p class="muted">Gateway config unavailable.</p>`;
+    }
+    const tokenOk = gateway.token_configured
+      ? '<span class="ok">set</span>'
+      : '<span class="warn">missing</span>';
+    const appIdOk = gateway.application_id_configured
+      ? '<span class="ok">set</span>'
+      : '<span class="warn">missing</span>';
+    const users = (gateway.allowed_users || []).map(u => `<code>${escapeHtml(u)}</code>`).join(", ")
+      || '<span class="muted">none</span>';
+    const bindingRows = (gateway.agent_bindings || []).map(b =>
+      `<tr>
+        <td><a href="#/agents/${escapeHtml(b.agent_id)}">${escapeHtml(b.agent_name || b.agent_id)}</a></td>
+        <td>${escapeHtml(b.role || "")}</td>
+        <td>${escapeHtml(b.team || "")}</td>
+        <td><code>${escapeHtml(b.channel_id)}</code></td>
+        <td>${b.enabled === false ? "off" : "on"}</td>
+      </tr>`
+    ).join("") || `<tr><td colspan="5" class="muted">No Discord agent bindings</td></tr>`;
+    const serviceRows = (gateway.service_channels || []).map(s =>
+      `<tr>
+        <td>${escapeHtml(s.service_id)}</td>
+        <td>${escapeHtml(s.team || "")}</td>
+        <td>${escapeHtml(s.orchestrator_role || "")}</td>
+        <td><code>${escapeHtml(s.channel_id)}</code></td>
+      </tr>`
+    ).join("") || `<tr><td colspan="4" class="muted">No org service Discord channels</td></tr>`;
+
+    return `<h3>Discord</h3>
+      <p class="muted">Effective gateway config from <code>${escapeHtml(gateway.config_path || "config/gateway/discord.yml")}</code>${gateway.config_present === false ? " (file missing)" : ""}.</p>
+      <div class="cards">
+        <div class="card"><div class="label">Bot token (${escapeHtml(gateway.token_env || "DISCORD_BOT_TOKEN")})</div><div class="value">${tokenOk}</div></div>
+        <div class="card"><div class="label">Application ID</div><div class="value">${appIdOk}</div></div>
+        <div class="card"><div class="label">Pairing</div><div class="value">${gateway.pairing_enabled === false ? "off" : "on"}</div></div>
+        <div class="card"><div class="label">Allowed users</div><div class="value">${gateway.allowed_users_count ?? (gateway.allowed_users || []).length}</div></div>
+      </div>
+      <table>
+        <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td>Pairing code</td><td><code>${escapeHtml(gateway.pairing_code || "—")}</code></td></tr>
+          <tr><td>Allowed users</td><td>${users}</td></tr>
+          <tr><td>Notify channel</td><td>${gateway.notify_channel ? `<code>${escapeHtml(gateway.notify_channel)}</code>` : '<span class="muted">DISCORD_NOTIFY_CHANNEL unset</span>'}</td></tr>
+          <tr><td>Worker script</td><td><code>${escapeHtml(gateway.worker_script || "—")}</code></td></tr>
+        </tbody>
+      </table>
+      <h4>Agent channel bindings</h4>
+      <table>
+        <thead><tr><th>Agent</th><th>Role</th><th>Team</th><th>Channel ID</th><th>Enabled</th></tr></thead>
+        <tbody>${bindingRows}</tbody>
+      </table>
+      <h4>Org service channels</h4>
+      <table>
+        <thead><tr><th>Service</th><th>Team</th><th>Orchestrator</th><th>Channel ID</th></tr></thead>
+        <tbody>${serviceRows}</tbody>
+      </table>`;
   }
 
   async function memoryPage() {
@@ -817,12 +876,90 @@
 
   async function plugins() {
     const data = await api("/v1/plugins");
-    const rows = (data.plugins || []).map(p =>
-      `<tr><td>${p.name}</td><td>${p.version || ""}</td><td>${(p.tools || []).join(", ")}</td>
-       <td>${p.admin ? `<a href="#/plugin/${p.name}">admin</a>` : "—"}</td></tr>`
-    ).join("");
+    const rows = (data.plugins || []).map(p => {
+      const enabled = p.enabled !== false;
+      return `<tr>
+        <td>${p.name}</td><td>${p.version || ""}</td>
+        <td>${enabled ? "on" : "off"}</td>
+        <td>${(p.tools || []).join(", ")}</td>
+        <td>
+          <button data-enable="${p.name}" ${enabled ? "disabled" : ""}>Enable</button>
+          <button data-disable="${p.name}" ${enabled ? "" : "disabled"}>Disable</button>
+          ${p.admin ? `<a href="#/plugin/${p.name}">admin</a>` : ""}
+        </td>
+      </tr>`;
+    }).join("");
+    setTimeout(() => {
+      document.querySelectorAll("[data-enable]").forEach(btn => btn.onclick = async () => {
+        await api(`/v1/plugins/${btn.dataset.enable}/enable`, { method: "POST", body: "{}" });
+        render();
+      });
+      document.querySelectorAll("[data-disable]").forEach(btn => btn.onclick = async () => {
+        await api(`/v1/plugins/${btn.dataset.disable}/disable`, { method: "POST", body: "{}" });
+        render();
+      });
+    }, 0);
     return `<h2>Plugins</h2>
-      <table><thead><tr><th>Name</th><th>Version</th><th>Tools</th><th>Admin</th></tr></thead><tbody>${rows}</tbody></table>`;
+      <p class="muted">Install from path via API <code>POST /v1/plugins/install</code>.</p>
+      <table><thead><tr><th>Name</th><th>Version</th><th>Enabled</th><th>Tools</th><th>Actions</th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="5" class="muted">No plugins</td></tr>`}</tbody></table>`;
+  }
+
+  async function workspacesPage() {
+    const data = await api("/v1/workspaces").catch(() => ({ workspaces: [] }));
+    const rows = (data.workspaces || []).map(w => {
+      const members = (w.members || []).map(m => `${m.user_id}:${m.role}`).join(", ");
+      return `<tr>
+        <td>${w.id.slice(0, 8)}…</td>
+        <td>${w.project_slug}</td>
+        <td>${w.session_id?.slice?.(0, 8) || w.session_id}…</td>
+        <td>${members}</td>
+        <td>
+          <button data-handoff="${w.id}">Handoff→bob</button>
+          <button data-turn="${w.id}">Take turn</button>
+        </td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="5" class="muted">No workspaces</td></tr>`;
+    setTimeout(() => {
+      const create = document.getElementById("ws-create");
+      if (create) create.onclick = async () => {
+        await api("/v1/workspaces", {
+          method: "POST",
+          body: JSON.stringify({ project_slug: "atlas", team_id: "dev", owner_id: "alice" })
+        });
+        render();
+      };
+      document.querySelectorAll("[data-handoff]").forEach(btn => btn.onclick = async () => {
+        await api(`/v1/workspaces/${btn.dataset.handoff}/handoff`, {
+          method: "POST",
+          body: JSON.stringify({ to_user: "bob", from_user: "alice" })
+        });
+        render();
+      });
+      document.querySelectorAll("[data-turn]").forEach(btn => btn.onclick = async () => {
+        await api(`/v1/workspaces/${btn.dataset.turn}/turn`, {
+          method: "POST",
+          body: JSON.stringify({ user_id: "alice" })
+        });
+        render();
+      });
+    }, 0);
+    return `<h2>Shared Workspaces</h2>
+      <button id="ws-create">Create workspace</button>
+      <table><thead><tr><th>ID</th><th>Project</th><th>Session</th><th>Members</th><th></th></tr></thead>
+      <tbody>${rows}</tbody></table>`;
+  }
+
+  async function mcpAppsPage() {
+    const data = await api("/v1/mcp/apps").catch(() => ({ apps: [] }));
+    const cards = (data.apps || []).map(a =>
+      `<div class="card" style="margin:1rem 0;padding:1rem">
+        <h3>${a.title || a.name}</h3>
+        <p class="muted">${a.description || ""}</p>
+        ${a.ui_url ? `<iframe src="${a.ui_url}" sandbox="allow-scripts" style="width:100%;height:240px;border:1px solid var(--border);border-radius:8px"></iframe>` : "<p>No UI</p>"}
+      </div>`
+    ).join("") || `<p class="muted">No MCP Apps</p>`;
+    return `<h2>MCP Apps</h2><p class="muted">Sandboxed interactive server UIs (EPIC-64).</p>${cards}`;
   }
 
   async function pluginPanel(name) {
@@ -1312,6 +1449,11 @@
         localStorage.setItem("atlas_operator_token", input.value.trim());
         location.reload();
       };
+      const repair = document.getElementById("doctor-repair");
+      if (repair) repair.onclick = async () => {
+        const out = await api("/v1/system/doctor/repair?dry_run=1");
+        document.getElementById("repair-out").textContent = JSON.stringify(out, null, 2);
+      };
     }, 0);
     return `<h2>Settings</h2>
       <p class="muted">Private / small-team: set ATLAS_OPERATOR_TOKEN on the server, paste it here.</p>
@@ -1321,6 +1463,8 @@
       </div>
       <h3>Doctor</h3>
       <pre>${JSON.stringify(doctor, null, 2)}</pre>
+      <button id="doctor-repair">Repair dry-run</button>
+      <pre id="repair-out" class="muted"></pre>
       <h3>Audit (recent)</h3>
       <pre>${JSON.stringify((audit.events || []).slice(0, 20), null, 2)}</pre>`;
   }
@@ -1345,8 +1489,10 @@
       else if (r === "agents") main.innerHTML = await agentsPage();
       else if (r.startsWith("agents/")) main.innerHTML = await agentDetail(r.split("/")[1]);
       else if (r === "memory") main.innerHTML = await memoryPage();
+      else if (r === "workspaces") main.innerHTML = await workspacesPage();
       else if (r === "plugins") main.innerHTML = await plugins();
       else if (r.startsWith("plugin/")) main.innerHTML = await pluginPanel(r.split("/")[1]);
+      else if (r === "mcp-apps") main.innerHTML = await mcpAppsPage();
       else if (r === "improve") main.innerHTML = await improve();
       else if (r === "chat") main.innerHTML = chat();
       else if (r === "settings") main.innerHTML = await settings();

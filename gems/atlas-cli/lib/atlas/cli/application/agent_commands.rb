@@ -3,6 +3,8 @@
 require "thor"
 require "json"
 require "yaml"
+require "fileutils"
+require "time"
 
 module Atlas
   module CLI
@@ -51,6 +53,80 @@ module Atlas
             "soul_present" => registry.soul_present?(agent)
           }
           puts YAML.dump(payload)
+        end
+
+        desc "export ID", "Export agent package (soul + yaml + skills refs)"
+        option :out, type: :string, desc: "Output directory"
+        def export(id)
+          registry = Atlas::Team::AgentRegistry.new
+          found = registry.find(id)
+          abort(found.failure.message) if found.failure?
+
+          agent = found.value!
+          out = options[:out] || File.join(Dir.pwd, ".atlas/packages", agent.id)
+          FileUtils.mkdir_p(out)
+          File.write(File.join(out, "agent.yml"), YAML.dump("agent" => agent.to_h))
+          soul = registry.load_soul(agent)
+          File.write(File.join(out, "SOUL.md"), soul) unless soul.to_s.empty?
+          skills = begin
+            Atlas::Context::SkillCatalog.new.discover.map { |s| { "name" => s.name, "path" => s.path } }
+          rescue StandardError
+            []
+          end
+          File.write(
+            File.join(out, "package.json"),
+            JSON.pretty_generate(
+              "format" => "atlas-agent-package",
+              "version" => "0.1.0",
+              "agent_id" => agent.id,
+              "exported_at" => Time.now.utc.iso8601,
+              "skills" => skills,
+              "memory" => agent.memory
+            )
+          )
+          puts "exported #{agent.id} → #{out}"
+        end
+
+        desc "import PATH", "Import agent package into config/agents"
+        def import(path)
+          yml = File.join(path, "agent.yml")
+          abort("agent.yml missing") unless File.file?(yml)
+
+          raw = YAML.safe_load_file(yml) || {}
+          data = raw["agent"] || raw
+          registry = Atlas::Team::AgentRegistry.new
+          id = data["id"].to_s
+          soul = File.file?(File.join(path, "SOUL.md")) ? File.read(File.join(path, "SOUL.md")) : nil
+          if File.file?(File.join(Dir.pwd, "config/agents", "#{id}.yml"))
+            registry.update!(id, data.merge("soul" => soul))
+          else
+            registry.create!(data.merge("soul" => soul, "id" => id))
+          end
+          puts "imported agent #{id}"
+        end
+      end
+
+      class Update < Thor
+        package_name "atlas update"
+
+        desc "check", "Inspect install health before update"
+        option :json, type: :boolean, default: false
+        def check
+          checks = Atlas::CLI::Doctor.run
+          migrations = Dir.glob(File.join(Dir.pwd, "db/migrations/*.rb")).map { |p| File.basename(p) }.sort
+          payload = {
+            doctor: checks.map { |c| { name: c.name, status: c.status, message: c.message } },
+            migrations: migrations,
+            gemfile_lock: File.file?(File.join(Dir.pwd, "Gemfile.lock")),
+            atlas_home: ENV.fetch("ATLAS_HOME", File.expand_path("~/.atlas"))
+          }
+          if options[:json]
+            puts JSON.pretty_generate(payload)
+          else
+            puts "update check"
+            payload[:doctor].each { |c| puts "  [#{c[:status]}] #{c[:name]} #{c[:message]}" }
+            puts "  migrations=#{payload[:migrations].size} gemfile_lock=#{payload[:gemfile_lock]}"
+          end
         end
       end
 

@@ -191,13 +191,18 @@ body {
   font-size: 0.85rem;
 }
 
-.llm-table .warn {
+.warn {
   color: var(--pico-del-color);
   font-size: 0.75rem;
 }
 
-.llm-table .ok {
+.ok {
   color: var(--pico-ins-color);
+  font-size: 0.75rem;
+}
+
+.llm-table .warn,
+.llm-table .ok {
   font-size: 0.75rem;
 }
 

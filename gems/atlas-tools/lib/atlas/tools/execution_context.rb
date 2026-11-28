@@ -13,7 +13,7 @@ module Atlas
       attr_reader :cwd, :memory_store, :todos, :shell_approval, :session_id, :team_id, :role, :subagent_depth,
                   :blackboard, :trace_id, :parent_span_id, :escalate_count, :delegation_bus,
                   :path_policy, :allow_hosts, :spawn_budget, :sandbox_runner, :security_profile,
-                  :credential_broker, :network_env, :taint_tracker, :policy_action_digest
+                  :credential_broker, :network_env, :taint_tracker, :policy_action_digest, :desktop_driver
 
       def initialize(
         cwd: Dir.pwd,
@@ -37,7 +37,8 @@ module Atlas
         credential_broker: nil,
         network_env: nil,
         taint_tracker: nil,
-        policy_action_digest: nil
+        policy_action_digest: nil,
+        desktop_driver: nil
       )
         @cwd = cwd
         @memory_store = memory_store || NullMemoryStore.new
@@ -61,6 +62,7 @@ module Atlas
         @network_env = network_env || {}
         @taint_tracker = taint_tracker
         @policy_action_digest = policy_action_digest
+        @desktop_driver = desktop_driver || Desktop.resolve
       end
 
       def subagent_spawn_count

@@ -52,13 +52,20 @@ RSpec.describe Atlas::Tools::Registry do
 end
 
 RSpec.describe Atlas::Tools::Core, :integration do
-  let(:registry) { Atlas::Tools::Boot.default_registry }
+  let(:registry) { Atlas::Tools::Boot.default_registry(load_tool_packs: false) }
   let(:ctx) { Atlas::Tools::ExecutionContext.new }
 
-  it "registers nine core tools" do
+  it "registers thirteen core tools" do
     expect(registry.list).to contain_exactly(
+      "decide.batch",
+      "desktop_click", "desktop_screenshot", "desktop_type",
       "echo", "grep", "memory", "patch_file", "read_file", "shell", "skill", "todo", "write_file"
     )
+  end
+
+  it "loads tool packs by default" do
+    full = Atlas::Tools::Boot.default_registry
+    expect(full.list).to include("text.normalize", "sandbox.run_script")
   end
 
   it "executes echo" do
@@ -119,14 +126,47 @@ RSpec.describe Atlas::Tools::WorkflowHandlers do
     )
   end
 
-  it "registers fs, git, and codegraph handlers" do
+  it "registers fs, git, codegraph, and decide.batch handlers" do
     %w[
       fs.create_temp_workdir fs.remove_workdir
       git.clone git.create_branch git.push_commits
       codegraph.index codegraph.query
+      decide.batch
     ].each do |name|
       expect(registry.registered?(name)).to be(true)
     end
+  end
+
+  it "runs decide.batch with a stubbed DecisionFactory" do
+    require "atlas/router"
+
+    engine = Class.new do
+      include Atlas::Ports::DecisionEngine
+      def decide(**)
+        Atlas::Router::DecisionResult.new(
+          answers: {
+            "keep" => Atlas::Router::DecisionResult::NoulAnswer.new(noul: 0.8)
+          },
+          model: "stub"
+        )
+      end
+    end.new
+    allow(Atlas::Router::DecisionFactory).to receive(:build_batch)
+      .and_return(Atlas::Router::DecideBatch.new(engine: engine))
+
+    run = Atlas::Workflow::WorkflowRun.new(
+      workflow: Atlas::Workflow::WorkflowDefinition.new(id: "t", team: "dev", steps: []),
+      inputs: {
+        "items" => [{ "id" => "a", "text" => "important note" }],
+        "questions" => { "keep" => { "type" => "noul", "instructions" => "Keep?" } },
+        "filter" => { "keep_if" => { "keep" => { "gte" => 0.6 } } }
+      }
+    )
+    step = Atlas::Workflow::StepDefinition.new(id: "classify", type: :tool, handler: "decide.batch")
+    result = registry.call("decide.batch", workflow_run: run, step: step, inputs: {})
+    expect(result).to be_success
+    expect(result.value!["kept_count"]).to eq(1)
+    expect(run.blackboard.dig("decide", "kept").size).to eq(1)
   end
 
   it "chains workdir and clone handlers" do

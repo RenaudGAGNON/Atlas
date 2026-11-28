@@ -36,6 +36,41 @@ module Atlas
         @fusion.merge(fts_hits, vector_hits, limit: limit)
       end
 
+      def recall_scopes(query:, scopes:, limit: 10)
+        if @fts_store.respond_to?(:recall_scopes)
+          return @fts_store.recall_scopes(query: query, scopes: scopes, limit: limit) unless @available
+        end
+
+        scopes.flat_map { |scope| recall(query: query, scope: scope, limit: limit) }
+              .uniq { |h| h[:id] }
+              .first(limit)
+      end
+
+      def stats
+        @fts_store.respond_to?(:stats) ? @fts_store.stats : { total: 0 }
+      end
+
+      def list_active(**kwargs)
+        @fts_store.respond_to?(:list_active) ? @fts_store.list_active(**kwargs) : []
+      end
+
+      def mark_forgotten(ids)
+        @fts_store.mark_forgotten(ids) if @fts_store.respond_to?(:mark_forgotten)
+      end
+
+      def reflect(job:)
+        @fts_store.reflect(job: job) if @fts_store.respond_to?(:reflect)
+      end
+
+      def purge_vector(id, scope:)
+        return unless @available
+
+        collection = collection_name(scope)
+        @client.delete_points(collection: collection, ids: [id])
+      rescue StandardError => e
+        @logger.call("Qdrant delete failed: #{e.message}")
+      end
+
       def disable_qdrant!
         @available = false
       end

@@ -1,0 +1,9 @@
+{
+  "title": "Surfaces",
+  "description": "Gateway, CLI/Admin, MCP & plugins",
+  "pages": [
+    "gateway",
+    "cli-admin",
+    "mcp-plugins"
+  ]
+}

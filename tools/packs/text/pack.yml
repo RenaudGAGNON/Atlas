@@ -1,0 +1,20 @@
+pack: text
+version: "0.1.0"
+description: Small text primitives — normalize, extract URLs, then chain in workflows
+roles:
+  - developer
+  - architect
+  - rex
+tools:
+  - name: text.normalize
+    file: tools/normalize.rb
+    capabilities: []
+    description: Collapse whitespace and trim
+  - name: text.extract_urls
+    file: tools/extract_urls.rb
+    capabilities: []
+    description: Extract http(s) URLs from text
+  - name: text.slugify
+    file: tools/slugify.rb
+    capabilities: []
+    description: Convert text to a URL-safe slug

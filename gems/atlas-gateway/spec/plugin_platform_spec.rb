@@ -20,7 +20,7 @@ end
 RSpec.describe Atlas::Gateway::StartGateway do
   let(:adapter) { Atlas::Gateway::FakeChannelAdapter.new }
   let(:handle_message) do
-    lambda do |user_id:, channel_id:, content:, message_id: nil|
+    lambda do |user_id:, channel_id:, content:, message_id: nil, **_|
       adapter.reply(channel_id: channel_id, content: "echo:#{content}", reference_message_id: message_id)
       Atlas::Types::ResultMixin.success(:ok)
     end

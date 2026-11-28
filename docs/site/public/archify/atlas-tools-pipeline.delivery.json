@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "db011753-b71d-4e41-a2d2-bbfd5953c581",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "/home/renaud/dev/Atlas/docs/site/diagrams/atlas-tools-pipeline.workflow.json",
+  "output": "/home/renaud/dev/Atlas/docs/site/public/archify/atlas-tools-pipeline.html",
+  "specification": {
+    "sha256": "eb331592521d3c69af3500ee33dfb461e5ccacaa37541a9af46d3e909336e51b",
+    "bytes": 8122
+  },
+  "artifact": {
+    "sha256": "7e2ac46c2247389a52acb5bd90dd8485261fe7e58746e73b63e4e7067ff873fb",
+    "bytes": 768388
+  }
+}

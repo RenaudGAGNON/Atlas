@@ -50,7 +50,8 @@ module Atlas
             metadata: { agent_id: agent_id.to_s, digest: action_digest.to_s[0, 16] }
           )
           @handles[handle.id] = { scope: scope, digest: action_digest }
-          { ok: true, handle: handle }
+          secret_ref = Atlas::Types::SecretRef.new(scope: scope, handle: handle.id, broker: :env)
+          { ok: true, handle: handle, secret_ref: secret_ref }
         end
 
         def proxy(kind:, params:, handle:)

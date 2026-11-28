@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Hello MCP App</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; background: #0f1419; color: #e7ecf1; }
+    button { padding: 0.5rem 1rem; border-radius: 6px; border: 0; background: #3d8bfd; color: #fff; cursor: pointer; }
+    #out { margin-top: 1rem; padding: 1rem; background: #1a222c; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Hello MCP App</h1>
+  <p>Sandboxed stub for EPIC-64 MCP Apps.</p>
+  <button id="ping">Ping</button>
+  <div id="out"></div>
+  <script>
+    document.getElementById("ping").onclick = () => {
+      document.getElementById("out").textContent = "pong @ " + new Date().toISOString();
+    };
+  </script>
+</body>
+</html>

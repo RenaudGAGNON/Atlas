@@ -19,7 +19,7 @@ flowchart TB
 
   subgraph core [Core]
     Registry[ToolRegistry]
-    CoreTools["Tools::Core — 9 tools"]
+    CoreTools["Tools::Core — 12 tools"]
     Deleg[DelegationTools]
     Pipeline["DispatchPipeline\npre_hook → guardrails → PolicyGate → execute → post_hook"]
     Runtime[atlas-runtime FSM / RunTurn]
@@ -130,6 +130,8 @@ Plateforme : [`docs/plugins.md`](../plugins.md) (EPIC-39). Discovery : `~/.atlas
 | `atlas-plugin-codegraph` | `codegraph` | Index / query graphe Ruby → `.atlas/codegraph.json` | tools `codegraph.index`, `codegraph.query` |
 
 Telegram / Slack / Teams **ne sont pas** bundlés : ajouter un canal = gem qui implémente `Ports::ChannelAdapter` (+ `ChannelAuth`) ; le Core ne change pas.
+
+Ports multimédia gateway : `SpeechToText` (audio → texte), `VisionLanguage` (image → texte).
 
 ```bash
 RUBY_YJIT_ENABLE=1 bundle exec ruby exe/atlas plugins list

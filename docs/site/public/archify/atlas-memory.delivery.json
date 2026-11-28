@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "cf1ddc70-3091-4a00-95da-65db2f0941e2",
+  "status": "current",
+  "command": "deliver",
+  "type": "dataflow",
+  "input": "/home/renaud/dev/Atlas/docs/site/diagrams/atlas-memory.dataflow.json",
+  "output": "/home/renaud/dev/Atlas/docs/site/public/archify/atlas-memory.html",
+  "specification": {
+    "sha256": "320d22720b13236f880985e5fea119d83aed4045c32311828f515f343e023d66",
+    "bytes": 6355
+  },
+  "artifact": {
+    "sha256": "3643ed0d2f146de21e41d75fd59cf83fb7602f6c20ac4794467aebbc03837260",
+    "bytes": 761175
+  }
+}

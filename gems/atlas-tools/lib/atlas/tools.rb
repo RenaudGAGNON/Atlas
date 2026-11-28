@@ -32,9 +32,12 @@ require_relative "tools/network_profile"
 require_relative "tools/egress_proxy"
 require_relative "tools/egress/http_proxy"
 require_relative "tools/credential_broker"
+require_relative "tools/secret_ref_resolver"
+require_relative "tools/desktop"
 require_relative "tools/taint_tracker"
 require_relative "tools/session_security"
 require_relative "tools/core"
+require_relative "tools/tool_pack_loader"
 require_relative "tools/workflow_handlers"
 
 module Atlas
@@ -49,7 +52,8 @@ module Atlas
         shell_approval: ShellApproval::AutoApprove.new,
         capability_context: nil,
         hook_runner: nil,
-        guardrails: nil
+        guardrails: nil,
+        load_tool_packs: true
       )
         Registry.new(
           granted_capabilities: granted_capabilities,
@@ -57,7 +61,10 @@ module Atlas
           capability_context: capability_context,
           hook_runner: hook_runner || default_hook_runner,
           guardrails: guardrails || ParametricGuardrails.load_default
-        ).tap { |registry| Core.register_all(registry) }
+        ).tap do |registry|
+          Core.register_all(registry)
+          ToolPackLoader.new.register_all!(registry) if load_tool_packs
+        end
       end
 
       def default_hook_runner

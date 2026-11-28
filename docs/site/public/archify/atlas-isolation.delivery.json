@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "173e0a35-3aeb-4da3-9fdc-486716a5f2ed",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/renaud/dev/Atlas/docs/site/diagrams/atlas-isolation.architecture.json",
+  "output": "/home/renaud/dev/Atlas/docs/site/public/archify/atlas-isolation.html",
+  "specification": {
+    "sha256": "95e7e4aa8348e2427cb305ce1501e04a4754ae06e08357e541411817ca4d1a5b",
+    "bytes": 7299
+  },
+  "artifact": {
+    "sha256": "3a6931d873cec1264aa776fa904bfdd9fa890335ad2c9da0d9b8cfd1e90cadd9",
+    "bytes": 768480
+  }
+}

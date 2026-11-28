@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "0d30c3b4-9591-491e-9e9c-f82e9a50ff8f",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/renaud/dev/Atlas/docs/site/diagrams/atlas-context-router.architecture.json",
+  "output": "/home/renaud/dev/Atlas/docs/site/public/archify/atlas-context-router.html",
+  "specification": {
+    "sha256": "84d9cd3ccdbaf6eef9bf8862bdcdad829516bc482f0bf65f47340c966c726048",
+    "bytes": 5126
+  },
+  "artifact": {
+    "sha256": "6ffef91b44c8f4987c84ab2dbd78a9ec705f448aa4a7f66ec0ee341f7d261718",
+    "bytes": 760029
+  }
+}

@@ -33,11 +33,23 @@ capabilities:
   secrets:mint:
     untrusted: deny
     trusted: require_approval
+  desktop:control:
+    untrusted: deny
+    trusted: require_approval
+    admin: require_approval
+    gateway: deny
+    cron: deny
 
 actions:
   context_file.load:
     default: require_approval
   secrets.mint:
+    default: require_approval
+  desktop.screenshot:
+    default: require_approval
+  desktop.click:
+    default: require_approval
+  desktop.type:
     default: require_approval
 
 # Isolation continuum defaults (EPIC-50)

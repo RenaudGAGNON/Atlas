@@ -1,0 +1,96 @@
+---
+title: Teams & Agents
+description: TeamRegistry, AgentDefinition, RoleToolRegistry, org hierarchy
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+> Teams + agents first-class : soul, bindings, overlays `tools.allow/deny`, isolation par SecurityProfile.
+
+**Generated:** 2026-10-13 02:54:35 +0200
+
+## Takeaway
+
+Chez Atlas, un agent n’est **pas** un system prompt libre. C’est une `AgentDefinition` versionnée (soul, mémoire, bindings canal, trust/isolation/scopes) chargée par `Boot` via `AgentRegistry`. Les teams et rôles filtrent les tools *avant* PolicyGate.
+
+## Rôle
+
+Teams & agents sont la **couche d’identité et de composition** de l’orchestration. Ils répondent à : *qui agit, dans quelle équipe, avec quels tools visibles, sous quel SecurityProfile ?* Chargés une fois par `Atlas::Boot`, ils paramètrent System One et System Two sans dupliquer la sécurité dans les prompts.
+
+Gems / classes : `atlas-team`, `AgentRegistry`, `TeamRegistry`, `OrgRegistry`, `RoleToolRegistry`.
+
+## Fonctionnement
+
+Au boot, quatre registres :
+
+| Registry | Source | Produit |
+|----------|--------|---------|
+| `AgentRegistry` | `config/agents/*.yml` | `AgentDefinition` (soul, bindings, trust, isolation, scopes…) |
+| `RoleToolRegistry` | `config/roles/*.yml` + base tools | Overlay `tools.allow` / `deny` + capabilities |
+| `TeamRegistry` | `config/teams/*.yml` | Composition, review loops, `on_reject` |
+| `OrgRegistry` | `config/org.yml` | Services, escalation |
+
+Flux runtime :
+
+1. Surface résout agent (binding canal, `/team`, défaut session)
+2. Overlay rôle **filtre** le `ToolRegistry` visible
+3. `SecurityProfile` dérivé des champs agent/role/surface
+4. PolicyGate évalue ensuite dans le contexte (caps, surface, mission)
+
+Le soul (`SKILL` / markdown) influence le comportement LLM ; **l’isolation et les caps ne viennent jamais du prompt seul**.
+
+## Apport au système
+
+- **Reproductibilité** : même agent YAML → même blast radius sur CLI et Discord
+- **Moindre surface** : allowlist tools avant pipeline → moins d’appels inutiles / dangereux proposés au modèle
+- **Org claire** : escalation et review loops déclaratives (EPIC-14/36)
+- **Subagents** : spawn hérite `max_restrictive` du parent — pas d’escalade silencieuse via délégation
+- **Ops** : `atlas agent show` inspecte la définition effective, pas un prompt caché
+
+## Problème
+
+- Prompt-only agents = pas d’isolation reproductible
+- « Le rôle developer » sans overlay tools = surface d’attaque trop large
+- Org multi-services sans hiérarchie = escalades floues
+
+## Solution
+
+`Atlas::Boot` construit quatre registres :
+
+| Registry | Source | Rôle |
+|----------|--------|------|
+| `TeamRegistry` | `config/teams/` | Composition d’équipe, review loops |
+| `OrgRegistry` | `config/org.yml` | Services, escalation |
+| `AgentRegistry` | `config/agents/` | Agents first-class |
+| `RoleToolRegistry` | rôles + base registry | Allow/deny tools + capabilities |
+
+`AgentDefinition` porte explicitement `trust`, `isolation`, `permission_preset`, `network_profile`, `credential_scopes` — le continuum d’isolation lit ces champs, pas le prompt.
+
+## Architecture
+
+<ArchifyEmbed
+  src="/archify/atlas-teams.html"
+  title="Teams, Agents & Role tools"
+  caption="Boot → registries · AgentDefinition → SecurityProfile · RoleToolRegistry filtre ToolRegistry"
+  height={620}
+/>
+
+## Config
+
+| Fichier | Contenu |
+|---------|---------|
+| `config/teams/*.yml` | Membres, review / on_reject |
+| `config/agents/*.yml` | Soul path, bindings, security fields |
+| `config/roles/*.yml` | Defaults role + `tools.allow` / `deny` |
+| `config/org.yml` | Hiérarchie services |
+
+<Callout type="info">
+  Overlay tools filtre le registry. PolicyGate évalue ensuite. Les deux sont nécessaires : allowlist étroite + décision contextuelle.
+</Callout>
+
+## Sources
+
+- `gems/atlas-team`
+- `gems/atlas-supervisor/lib/atlas/supervisor/infrastructure/role_tool_registry.rb`
+- `gems/atlas-supervisor/lib/atlas/boot.rb`
+- `docs/epics/EPIC-14-teams.md` · `EPIC-47-agents-first-class.md` · `EPIC-36-org-hierarchy.md`

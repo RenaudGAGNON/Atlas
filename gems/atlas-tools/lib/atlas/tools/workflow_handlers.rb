@@ -16,6 +16,8 @@ module Atlas
         Marketing.register(registry)
         Observability.register(registry)
         Rex.register(registry)
+        PackBridge.register(registry)
+        Decide.register(registry)
         registry
       end
 
@@ -152,3 +154,5 @@ require_relative "workflow_handlers/gmail"
 require_relative "workflow_handlers/marketing"
 require_relative "workflow_handlers/observability"
 require_relative "workflow_handlers/rex"
+require_relative "workflow_handlers/pack_bridge"
+require_relative "workflow_handlers/decide"

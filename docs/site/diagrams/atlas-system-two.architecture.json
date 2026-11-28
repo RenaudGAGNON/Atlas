@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "System Two counterpoint",
+    "subtitle": "DAG · blackboard · checkpoints · REX / improvement",
+    "output": "docs/site/public/archify/atlas-system-two.html",
+    "visual_preset": "editorial",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:RenaudGAGNON/Atlas.git",
+      "revision": "3243ad878a95618904b5c01e075ddd98468553e5",
+      "link_mode": "local-only"
+    }
+  },
+  "components": [
+    {
+      "id": "wf",
+      "type": "backend",
+      "label": "Workflow YAML",
+      "sublabel": "DAG topology",
+      "pos": [40, 200],
+      "size": [140, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-workflow/lib/atlas/workflow/infrastructure/workflow_yaml_loader.rb",
+          "line": 1,
+          "end_line": 40,
+          "label": "YAML loader"
+        }
+      ]
+    },
+    {
+      "id": "mission",
+      "type": "backend",
+      "label": "Mission",
+      "sublabel": "blackboard",
+      "pos": [280, 200],
+      "size": [140, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/supervisor/application/run_workflow.rb",
+          "line": 22,
+          "end_line": 28,
+          "label": "mission"
+        }
+      ]
+    },
+    {
+      "id": "cp",
+      "type": "database",
+      "label": "Checkpoints",
+      "sublabel": "resume",
+      "pos": [520, 80],
+      "size": [140, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/supervisor/application/run_workflow.rb",
+          "line": 42,
+          "end_line": 42,
+          "label": "checkpoint"
+        }
+      ]
+    },
+    {
+      "id": "human",
+      "type": "security",
+      "label": "Human steps",
+      "sublabel": "approval",
+      "pos": [520, 320],
+      "size": [140, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/supervisor/application/run_workflow.rb",
+          "line": 26,
+          "end_line": 26,
+          "label": "human_approval"
+        }
+      ]
+    },
+    {
+      "id": "improve",
+      "type": "backend",
+      "label": "Improvement",
+      "sublabel": "staging promote",
+      "pos": [760, 120],
+      "size": [140, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/boot.rb",
+          "line": 8,
+          "end_line": 8,
+          "label": "surfaces"
+        }
+      ]
+    },
+    {
+      "id": "rex",
+      "type": "messagebus",
+      "label": "Weekly REX",
+      "sublabel": "report → PR",
+      "pos": [760, 280],
+      "size": [140, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/supervisor/infrastructure/cron_scheduler.rb",
+          "line": 39,
+          "end_line": 47,
+          "label": "cron tick"
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Durable mission core", "wraps": ["wf", "mission", "cp", "human"], "pad": 24 },
+    { "kind": "region", "label": "Meta loops", "wraps": ["improve", "rex"], "pad": 24 }
+  ],
+  "connections": [
+    { "id": "wf-miss", "from": "wf", "to": "mission", "label": "instantiate", "variant": "emphasis" },
+    { "id": "miss-cp", "from": "mission", "to": "cp", "label": "persist", "variant": "dashed", "fromSide": "top", "toSide": "left" },
+    { "id": "miss-human", "from": "mission", "to": "human", "label": "gate", "variant": "security", "fromSide": "bottom", "toSide": "left" },
+    { "id": "improve-rex", "from": "improve", "to": "rex", "label": "schedule", "variant": "dashed", "fromSide": "bottom", "toSide": "top" },
+    { "id": "rex-mission", "from": "rex", "to": "mission", "label": "fires run", "variant": "dashed", "fromSide": "left", "toSide": "right" }
+  ],
+  "cards": [
+    {
+      "dot": "orange",
+      "title": "Topology first",
+      "items": [
+        "Known multi-step work belongs in YAML DAG + mission state",
+        "Human approvals are first-class pauses, not chat hacks"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Meta loops",
+      "items": [
+        "Improvement / REX reuse the same workflow machinery",
+        "They borrow System One only for agent/tool steps"
+      ]
+    }
+  ]
+}

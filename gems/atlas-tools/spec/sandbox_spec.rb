@@ -12,7 +12,9 @@ RSpec.describe Atlas::Tools::Sandbox::Resolver do
 
   it "selects container backend or fail-closes with real ContainerSandbox" do
     container = Atlas::Tools::Sandbox::ContainerSandbox.new
-    resolver = described_class.new(container: container)
+    kern = Atlas::Tools::Sandbox::KernSandbox.new
+    kern.instance_variable_set(:@available, false)
+    resolver = described_class.new(container: container, kern: kern)
     runner = resolver.for_profile(Atlas::Tools::SecurityProfile.new(trust: "normal", isolation: "container"))
     if container.available?
       expect(runner.isolation_kind).to eq("container")

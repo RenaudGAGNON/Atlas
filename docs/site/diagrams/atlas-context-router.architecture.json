@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Context packing & Model Router",
+    "subtitle": "Budget + skills → RunTurn · router picks provider",
+    "output": "docs/site/public/archify/atlas-context-router.html",
+    "visual_preset": "editorial",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:RenaudGAGNON/Atlas.git",
+      "revision": "3243ad878a95618904b5c01e075ddd98468553e5",
+      "link_mode": "local-only"
+    }
+  },
+  "components": [
+    {
+      "id": "memory",
+      "type": "database",
+      "label": "Memory recall",
+      "sublabel": "scoped hits",
+      "pos": [40, 120],
+      "size": [140, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-memory/lib/atlas/memory/application/recall_memory.rb",
+          "line": 12,
+          "end_line": 20,
+          "label": "RecallMemory"
+        }
+      ]
+    },
+    {
+      "id": "skills",
+      "type": "backend",
+      "label": "SkillCatalog",
+      "sublabel": "SKILL.md on-demand",
+      "pos": [40, 300],
+      "size": [140, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-context/lib/atlas/context/infrastructure/skill_catalog.rb",
+          "line": 1,
+          "end_line": 40,
+          "label": "SkillCatalog"
+        }
+      ]
+    },
+    {
+      "id": "pack",
+      "type": "backend",
+      "label": "AdaptivePacker",
+      "sublabel": "slot packing",
+      "pos": [280, 200],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-context/lib/atlas/context/domain/adaptive_packer.rb",
+          "line": 1,
+          "end_line": 40,
+          "label": "AdaptivePacker"
+        }
+      ]
+    },
+    {
+      "id": "budget",
+      "type": "security",
+      "label": "BudgetPlan",
+      "sublabel": "token cap",
+      "pos": [280, 40],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-context/lib/atlas/context/domain/budget_plan.rb",
+          "line": 1,
+          "end_line": 40,
+          "label": "BudgetPlan"
+        }
+      ]
+    },
+    {
+      "id": "rules",
+      "type": "backend",
+      "label": "ResolveModel",
+      "sublabel": "YAML routes",
+      "pos": [520, 120],
+      "size": [140, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-router/lib/atlas/router/application/resolve_model.rb",
+          "line": 1,
+          "end_line": 40,
+          "label": "ResolveModel"
+        }
+      ]
+    },
+    {
+      "id": "clf",
+      "type": "backend",
+      "label": "Classifier",
+      "sublabel": "opt-in LLM",
+      "pos": [520, 300],
+      "size": [140, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-router/lib/atlas/router/infrastructure/llm_task_classifier.rb",
+          "line": 1,
+          "end_line": 40,
+          "label": "classifier"
+        }
+      ]
+    },
+    {
+      "id": "provider",
+      "type": "cloud",
+      "label": "LLM provider",
+      "sublabel": "OpenRouter / local",
+      "pos": [760, 200],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb",
+          "line": 213,
+          "end_line": 218,
+          "label": "call_llm"
+        }
+      ]
+    },
+    {
+      "id": "runtime",
+      "type": "backend",
+      "label": "RunTurn",
+      "sublabel": "FSM hot path",
+      "pos": [1000, 200],
+      "size": [140, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb",
+          "line": 46,
+          "end_line": 55,
+          "label": "RunTurn.call"
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "atlas-context", "wraps": ["memory", "skills", "pack", "budget"], "pad": 24 },
+    { "kind": "region", "label": "atlas-router", "wraps": ["rules", "clf", "provider"], "pad": 24 }
+  ],
+  "connections": [
+    { "id": "mem-pack", "from": "memory", "to": "pack", "label": "hits", "variant": "dashed" },
+    { "id": "skills-pack", "from": "skills", "to": "pack", "label": "skill text", "variant": "dashed" },
+    { "id": "budget-pack", "from": "budget", "to": "pack", "label": "cap", "variant": "security", "fromSide": "bottom", "toSide": "top" },
+    { "id": "pack-runtime", "from": "pack", "to": "runtime", "label": "messages", "variant": "emphasis", "fromSide": "right", "toSide": "left" },
+    { "id": "rules-prov", "from": "rules", "to": "provider", "label": "select", "variant": "emphasis" },
+    { "id": "clf-prov", "from": "clf", "to": "provider", "label": "opt-in class", "variant": "dashed" },
+    { "id": "prov-runtime", "from": "provider", "to": "runtime", "label": "completion", "variant": "emphasis" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Context plane",
+      "items": [
+        "Packing merges recall + skills under a token budget",
+        "Does not authorize tools — that stays in DispatchPipeline"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Routing",
+      "items": [
+        "YAML rules pick the default provider/model",
+        "Classifier remains optional (EPIC-25)"
+      ]
+    }
+  ]
+}

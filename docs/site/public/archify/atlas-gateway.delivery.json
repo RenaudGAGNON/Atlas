@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "d65c91db-5156-4107-ad11-f0334ec3a674",
+  "status": "current",
+  "command": "deliver",
+  "type": "sequence",
+  "input": "/home/renaud/dev/Atlas/docs/site/diagrams/atlas-gateway.sequence.json",
+  "output": "/home/renaud/dev/Atlas/docs/site/public/archify/atlas-gateway.html",
+  "specification": {
+    "sha256": "327cae101b2f41af5d08c9d04146f4976595cfcc0482f5cda1ae8df9197347e0",
+    "bytes": 4674
+  },
+  "artifact": {
+    "sha256": "958d1d3fea8a4419785b17e2e0df4bcef0c0af9b031a2f4253ae918bfa755739",
+    "bytes": 756606
+  }
+}

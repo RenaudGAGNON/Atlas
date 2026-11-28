@@ -21,6 +21,7 @@ Gem::Specification.new do |spec|
 
   spec.add_dependency "atlas-ports", "~> 0.1"
   spec.add_dependency "atlas-response", "~> 0.1"
+  spec.add_dependency "atlas-router", "~> 0.1"
   spec.add_dependency "atlas-types", "~> 0.1"
   spec.add_dependency "dry-schema", "~> 1.14"
   spec.metadata["rubygems_mfa_required"] = "true"

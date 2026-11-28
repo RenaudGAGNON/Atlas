@@ -4,6 +4,7 @@ require "zeitwerk"
 require "yaml"
 
 require "atlas/types"
+require "atlas/ports"
 require "atlas/response"
 
 # Eager-load Result helpers before application use cases reference ResultMixin.

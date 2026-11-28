@@ -151,7 +151,7 @@ module Atlas
       end
 
       def update_thread!(thread_id, **attrs)
-        allowed = attrs.slice(:title, :team, :role, :model, :summary_text, :session_id, :status, :category)
+        allowed = attrs.slice(:title, :team, :role, :model, :summary_text, :session_id, :status, :category, :channel_id)
         allowed[:category] = normalize_category(allowed[:category]) if allowed.key?(:category)
         allowed[:updated_at] = Time.now.utc
         @db[THREADS].where(id: thread_id.to_s).update(allowed)

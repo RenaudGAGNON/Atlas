@@ -7,15 +7,20 @@ module Atlas
     class DiscordAdapter
       include Atlas::Ports::ChannelAdapter
 
+      THREAD_WAIT_SECONDS = 15
+
       attr_reader :bridge, :config
 
-      def initialize(config:, config_root: Dir.pwd, bridge: nil, worker_script: nil, on_message: nil, on_exit: nil)
+      def initialize(config:, config_root: Dir.pwd, bridge: nil, worker_script: nil, on_message: nil, on_exit: nil, renderer: nil)
         @config = config
         @config_root = config_root
         @on_message = on_message
         @on_exit = on_exit
+        @renderer = renderer || DiscordRenderer.new
         @bridge = bridge || build_bridge(worker_script)
         @inbound_queue = Queue.new
+        @pending_threads = {}
+        @pending_mutex = Mutex.new
         @ready = false
       end
 
@@ -28,33 +33,82 @@ module Atlas
         @bridge.stop
       end
 
+      def reply_in_threads?
+        @config.respond_to?(:reply_in_threads) ? @config.reply_in_threads != false : true
+      end
+
       def send_message(channel_id:, content:, message_id: nil)
-        message_id ||= SecureRandom.uuid
-        bridge.send(
-          ProtocolMessage.new(
-            type: "send_message",
-            payload: { channel_id: channel_id, content: content, message_id: message_id }
+        chunks = @renderer.chunk_content(content)
+        first_id = nil
+        chunks.each_with_index do |chunk, index|
+          id = index.zero? ? (message_id || SecureRandom.uuid) : SecureRandom.uuid
+          first_id ||= id
+          bridge.send(
+            ProtocolMessage.new(
+              type: "send_message",
+              payload: { channel_id: channel_id, content: chunk, message_id: id }
+            )
           )
-        )
-        message_id
+        end
+        first_id
       end
 
       def edit_message(channel_id:, message_id:, content:)
         bridge.send(
           ProtocolMessage.new(
             type: "edit_message",
-            payload: { channel_id: channel_id, message_id: message_id, content: content }
+            payload: {
+              channel_id: channel_id,
+              message_id: message_id,
+              content: @renderer.truncate_content(content)
+            }
           )
         )
       end
 
       def reply(channel_id:, content:, reference_message_id: nil)
+        chunks = @renderer.chunk_content(content)
+        chunks.each_with_index do |chunk, index|
+          payload = { channel_id: channel_id, content: chunk }
+          payload[:reference_message_id] = reference_message_id if index.zero? && reference_message_id
+          bridge.send(ProtocolMessage.new(type: "reply", payload: payload))
+        end
+      end
+
+      # Opens a Discord discussion thread on an existing message. Blocks until the
+      # worker responds (or times out). Returns { discord_thread_id:, name: } or nil.
+      def start_thread!(channel_id:, message_id:, name:, auto_archive_duration: 1440, request_id: nil)
+        return nil unless reply_in_threads?
+
+        request_id = (request_id || SecureRandom.uuid).to_s
+        queue = Queue.new
+        @pending_mutex.synchronize { @pending_threads[request_id] = queue }
+
         bridge.send(
           ProtocolMessage.new(
-            type: "reply",
-            payload: { channel_id: channel_id, content: content, reference_message_id: reference_message_id }.compact
+            type: "start_thread",
+            payload: {
+              request_id: request_id,
+              channel_id: channel_id.to_s,
+              message_id: message_id.to_s,
+              name: DiscordRenderer.thread_title(name),
+              auto_archive_duration: auto_archive_duration.to_i
+            }
           )
         )
+
+        response = queue.pop(timeout: THREAD_WAIT_SECONDS)
+        return nil if response.nil? || response.type == "thread_error"
+
+        {
+          discord_thread_id: response.payload[:discord_thread_id].to_s,
+          name: response.payload[:name].to_s
+        }
+      rescue ThreadError
+        warn "[atlas-gateway] start_thread timed out (request=#{request_id})"
+        nil
+      ensure
+        @pending_mutex.synchronize { @pending_threads.delete(request_id) }
       end
 
       def read_event(timeout: nil)
@@ -115,6 +169,14 @@ module Atlas
 
       def enqueue_inbound(message)
         @ready = true if message.type == "ready"
+        if %w[thread_created thread_error].include?(message.type)
+          request_id = message.payload[:request_id].to_s
+          queue = @pending_mutex.synchronize { @pending_threads[request_id] }
+          if queue
+            queue << message
+            return
+          end
+        end
         @inbound_queue << message
       end
 

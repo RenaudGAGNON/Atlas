@@ -1,0 +1,95 @@
+---
+title: Workflows & missions
+description: RunWorkflow, DAG YAML, checkpoints human, cron handoff System Two
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+> System Two = orchestration durable : YAML DAG, blackboard, checkpoints, reprises — pas le hot path chat.
+
+**Generated:** 2026-10-13 02:54:35 +0200
+
+## Takeaway
+
+Quand la topologie du travail est **connue** (revue de code, onboarding, REX weekly), Atlas la déclare en YAML et l’exécute via `RunWorkflow` + `atlas-mission`. L’état vit en base ; un humain peut reprendre après un checkpoint. Le chat n’est plus la source de vérité.
+
+## Rôle
+
+System Two (workflows & missions) est le **plan délibératif** : orchestration durable quand la topologie du travail est connue à l’avance. `atlas-workflow` charge le DAG ; `atlas-mission` porte runs / blackboard / checkpoints ; `RunWorkflow` (supervisor) compose team, budget, approval et exécution.
+
+Ce n’est pas le hot path chat. Les steps `agent` **empruntent** `RunTurn` ; les handlers `git.*` / `fs.*` restent hors tools LLM mais croisent la policy sur caps dangereuses.
+
+## Fonctionnement
+
+1. **Déclaration** — YAML : steps typés (`agent`, `tool`, `human`, …), `depends_on`, triggers (`cron "…"`)
+2. **Déclenchement** — CLI, Admin, ou CronScheduler (tick System One)
+3. **RunWorkflow** — crée / reprend une mission ; avance le graphe selon dépendances
+4. **Step agent** — `RunTurn` + SecurityProfile de l’agent du step
+5. **Step tool / handler** — exécution déterministe (packs, git, fs) sous policy si besoin
+6. **Step human** — checkpoint durable ; reprise via `continue` / `resume_step` / payload
+7. **Blackboard** — artefacts partagés entre steps ; session log des tours agent pour replay
+
+État en base → crash / redémarrage / approval asynchrone ne perdent pas le fil.
+
+## Apport au système
+
+| Chat (System One) seul | Workflows (System Two) |
+|------------------------|-------------------------|
+| Topologie improvisée | DAG versionné, reviewable |
+| État = fil Discord | État = mission store |
+| Humain = message suivant | Humain = checkpoint typé |
+| Replay difficile | Reprise step / digest approval |
+
+Apporte la **déterminisme opérationnel** (REX, improvement loop, onboarding) sans saturer le reactor chat, tout en réutilisant cognition + control plane.
+
+## Problème
+
+Encoder une mission longue dans System One (chat) :
+
+- perd le fil au premier crash ;
+- n’a pas de graphe de dépendances clair ;
+- mélange validation humaine et blabla ;
+- rend le replay quasi impossible.
+
+## Solution
+
+1. **Workflow YAML** — steps typés (`agent`, `tool`, `human`, …), `depends_on`, triggers cron
+2. **Mission / blackboard** — état durable, artefacts partagés entre steps
+3. **RunWorkflow** — composition supervisor (team, budget, approval, run repo)
+4. **Handoff** — CronScheduler (System One tick) ou CLI/Admin démarrent la même machine System Two
+
+Les steps `agent` réutilisent `RunTurn` ; les handlers `git.*` / `fs.*` restent distincts des tools LLM mais croisent la policy quand les caps sont dangereuses.
+
+## Architecture
+
+<ArchifyEmbed
+  src="/archify/atlas-workflows.html"
+  title="Workflows & missions (System Two)"
+  caption="Cron/CLI → RunWorkflow → DAG steps · human · DispatchPipeline · store durable"
+  height={640}
+/>
+
+## Pièces
+
+| Gem / classe | Rôle |
+|--------------|------|
+| `atlas-workflow` | Chargeur YAML DAG, schéma Dry, handlers |
+| `atlas-mission` | Runs, blackboard, checkpoints, advance step |
+| `RunWorkflow` | Façade supervisor + team + budget + approval |
+| Cron / jobs | Déclenchement depuis [System One](/docs/technique/orchestration/system-one) |
+
+## Contrats
+
+- **Reprise** : `continue` / `resume_step` / payload human
+- **Isolation** : SecurityProfile de l’agent du step, pas un bypass cron
+- **Observabilité** : run store + session log des steps agent
+
+<Callout type="warn">
+  Ne monte pas un workflow pour un tour de chat. À l’inverse, n’improvise pas une topologie de 15 tools dans Discord si tu peux la versionner en YAML.
+</Callout>
+
+## Sources
+
+- `gems/atlas-supervisor/lib/atlas/supervisor/application/run_workflow.rb`
+- `gems/atlas-workflow` · `gems/atlas-mission`
+- `docs/epics/EPIC-03-agent-os-p0.md` · `EPIC-13-workflow-engine.md` · `EPIC-31-cron-queue.md`

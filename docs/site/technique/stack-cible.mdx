@@ -1,0 +1,125 @@
+---
+title: Stack cible optimisée
+description: Runtime Ruby, données, LLM, surfaces, tools et maturité — stack Agent OS Atlas
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
+
+> Stack cible = Ruby 4 + YJIT, hexagonal multi-gem, PG/Redis/Qdrant, OpenRouter, Firecracker pour untrusted, tool packs versionnés.
+
+**Generated:** 2026-10-13 02:54:35 +0200
+
+## Takeaway
+
+La stack optimisée privilégie **local-first**, **fail-closed**, et des composants déjà validés dans les epics Atlas / parity DeepSeek Harness / OpenClaw-gap — **sans** réintroduire un daemon Docker obligatoire ni un monolithe « tout en prompts ».
+
+## Rôle de la stack
+
+La stack n’est pas l’architecture logique (voir [Composants](/docs/technique/composants)) : c’est le **choix d’implémentation** qui rend les plans opérationnels — runtime Ruby, stores, LLM, isolation, extensibilité. Elle doit rester ops-légère en local et stricte pour l’exécution untrusted.
+
+## Apport au système
+
+| Choix | Apport |
+|-------|--------|
+| Ruby + Async + YJIT | Hot path local sans microservice |
+| Postgres FTS + Qdrant optionnel | Mémoire utile sans dépendance vecteur obligatoire |
+| Firecracker-first untrusted | Blast radius réel, pas de Docker daemon requis |
+| OpenRouter + fallbacks | Routage modèle + CI mock |
+| Plugins / packs / MCP | Extension sans fork Core |
+
+## Problème de stack
+
+Beaucoup d’Agent OS dérivent vers :
+
+- Kubernetes + sidecars pour faire tourner un agent laptop ;
+- un seul store vectoriel magique ;
+- des secrets dans le guest ;
+- une UI qui contourne la policy.
+
+Atlas choisit une stack **ops-légère** pour le développeur, **stricte** pour l’exécution non fiable.
+
+## Vue stack
+
+<ArchifyEmbed
+  src="/archify/atlas-stack.html"
+  title="Atlas target stack"
+  caption="Surfaces → Boot / gems / packs → Postgres · Qdrant · LLM · Firecracker"
+  height={640}
+/>
+
+Lecture : les surfaces convergent vers `Boot` ; les gems path portent le métier ; les plans data / LLM / isolation sont branchés en adapters — interchangeables derrière les ports.
+
+## Couches recommandées
+
+<Tabs items={['Runtime', 'Données', 'Sécurité', 'Extensibilité']}>
+  <Tab value="Runtime">
+    - Ruby 4.0+ · YJIT (perf locale sans microservice)
+    - Async reactor (`atlas-runtime`) — pas de Thread sur hot path
+    - Dry-schema / Result monads (`atlas-types`)
+    - Thor CLI · Puma Operator (`atlas-admin`)
+  </Tab>
+  <Tab value="Données">
+    - Sequel → PostgreSQL prod, SQLite profiles dév
+    - Redis : mission status bus, queues optionnelles
+    - Qdrant : embeddings / hybrid RRF (optionnel)
+    - Neo4j : decision graph (profil optional)
+  </Tab>
+  <Tab value="Sécurité">
+    - PolicyGate + ParametricGuardrails + Durable approval
+    - Continuum : process → container (kern\|OCI) → **Firecracker**
+    - CredentialBroker / SecretRef (pas de secrets dans le guest)
+    - Egress profiles deny-default
+  </Tab>
+  <Tab value="Extensibilité">
+    - Plugins `atlas-plugin-*` + MCP
+    - Tool packs `tools/packs/` (EPIC-65)
+    - Skills workshop (stage / promote)
+    - Workflow handlers + PackBridge
+  </Tab>
+</Tabs>
+
+## Matrice maturité (extrait)
+
+| Surface | Niveau cible | Notes |
+|---------|--------------|-------|
+| Workflow + Teams | LTS | EPIC-13/14 |
+| Memory Fabric | stable | EPIC-02/23/48/56 |
+| Isolation Continuum | stable | EPIC-49…55 · Firecracker-first |
+| Automations | stable | EPIC-31/60 |
+| Tool packs | stable | EPIC-65 |
+| Computer Use | experimental | EPIC-62 |
+| MCP Apps UI | experimental | EPIC-64 |
+
+Voir `docs/maturity.md`.
+
+## Patterns d’architecture retenus
+
+| Pattern | Origine / étude | Dans Atlas | Pourquoi |
+|---------|-----------------|------------|----------|
+| Hexagonal ports | DDD classique | chaque gem | Tester domain sans Discord/PG |
+| DAG déclaratif | articles Compass / Atlas | workflows YAML | Topologie versionnable + replay |
+| Dual System 1/2 | Agent OS / OpenClaw | System One doc | Latence ≠ durabilité |
+| Isolation continuum | DSH + policy | EPIC-49…55 | Trust ≠ backend unique |
+| Hybrid recall RRF | memory research | EPIC-23 | FTS robuste + vecteurs opt-in |
+| Fail-closed sandbox | microVM literature | Firecracker EPIC-54 | Pas de silent host |
+| Tool packs découpés | skills factories | EPIC-65 | Extensibilité sans monolithe tools |
+
+## Ce qu’on n’optimise **pas** vers
+
+- Remplacer Firecracker par kern pour untrusted
+- Un monolithe LLM « tout en prompts »
+- Kubernetes CRI comme runtime agent local
+- Secrets long-lived injectés dans le guest
+- Un second chemin d’exécution tools hors `DispatchPipeline`
+
+<Callout type="warn">
+  Optimisation = moins de tokens gaspillés (packing, early-stop), moins de blast radius (sandbox), plus de reproductibilité (checkpoints, session log) — pas plus de daemons.
+</Callout>
+
+## Sources
+
+- `Gemfile` · `docs/maturity.md`
+- `docs/deepseek-harness-parity.md`
+- `docs/epics/EPIC-65-tool-packs-kern.md`
+- `docs/architecture/isolation-continuum.md`

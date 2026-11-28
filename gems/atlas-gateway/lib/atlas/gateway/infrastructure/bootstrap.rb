@@ -83,6 +83,33 @@ module Atlas
           worker_script: worker_script
         )
 
+        stt = SttFactory.build(config)
+        inbound_audio = if stt
+                          ResolveInboundAudio.new(
+                            stt: stt,
+                            max_bytes: config.stt.max_bytes,
+                            max_attachments: config.stt.max_attachments
+                          )
+                        end
+
+        vision = VisionFactory.build(config)
+        inbound_image = if vision
+                          ResolveInboundImage.new(
+                            vision: vision,
+                            max_bytes: config.vision.max_bytes,
+                            max_attachments: config.vision.max_attachments,
+                            prompt: config.vision.prompt
+                          )
+                        end
+
+        turn_gate = begin
+          require "atlas/router"
+          Atlas::Router::DecisionFactory.build_turn_gate(config_root: config_root)
+        rescue StandardError => e
+          warn "[atlas-gateway] decision turn gate unavailable: #{e.message}"
+          nil
+        end
+
         handle_message = HandleMessage.new(
           adapter: discord_adapter,
           pairing_policy: pairing,
@@ -97,7 +124,8 @@ module Atlas
           delegation_bus: delegation_bus,
           conversation_store: conversation_store,
           surface: :discord,
-          config_root: config_root
+          config_root: config_root,
+          turn_gate: turn_gate
         )
 
         handle_slash = HandleSlashCommand.new(
@@ -117,7 +145,9 @@ module Atlas
           handle_message: handle_message,
           handle_slash_command: handle_slash,
           handle_mission_notify: handle_mission,
-          slash_registrar: SlashCommandRegistrar.new
+          slash_registrar: SlashCommandRegistrar.new,
+          inbound_audio: inbound_audio,
+          inbound_image: inbound_image
         )
 
         {
@@ -130,6 +160,8 @@ module Atlas
           handle_message: handle_message,
           handle_slash_command: handle_slash,
           conversation_store: conversation_store,
+          inbound_audio: inbound_audio,
+          inbound_image: inbound_image,
           db: db,
           boot: boot
         }

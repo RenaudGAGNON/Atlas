@@ -16,7 +16,7 @@ Candidats d’intégration inspirés de [DeepSeek Harness](https://deepseek.com/
 | Code Mode / PTC | Programme qui orchestre N tools en un round (au-delà du multi-tool natif) |
 | Presets runtime (Standard / Minimal / Creator) | Surfaces d’outils switchables pour chat vs bench |
 | **Sandbox OS + permission presets** | **Livré** — [EPIC-49…55](epics/EPIC-49-isolation-continuum.md), [isolation-continuum.md](architecture/isolation-continuum.md) (`read-only` / `workspace-write` / `danger-full-access` + process/container/microvm) |
-| Fork de session | Brancher une trajectoire à une frontière d’events |
+| Fork de session | **Livré** — [EPIC-56](epics/EPIC-56-memory-provenance-wiki.md) (fork / rewind + provenance) |
 | Subagents ACP / continuable | Isolation process + clients IDE |
 | Agent Teams (mailbox / task board) | Complément runtime aux Teams YAML |
 | Goals / Plans first-class | État plié depuis le session log |

@@ -1,0 +1,278 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Atlas tools pipeline — fail-closed",
+    "subtitle": "pre_hook → ParametricGuardrails → PolicyGate → sandbox exec → post_hook",
+    "output": "docs/site/public/archify/atlas-tools-pipeline.html",
+    "visual_preset": "editorial",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:RenaudGAGNON/Atlas.git",
+      "revision": "3243ad878a95618904b5c01e075ddd98468553e5",
+      "link_mode": "local-only"
+    }
+  },
+  "lanes": [
+    { "id": "runtime", "label": "Runtime" },
+    { "id": "pipeline", "label": "DispatchPipeline" },
+    { "id": "control", "label": "Control checks", "variant": "exception" },
+    { "id": "exec", "label": "Execution plane" }
+  ],
+  "phases": [
+    { "id": "intake", "label": "Intake", "fromCol": 0, "toCol": 1 },
+    { "id": "gate", "label": "Gates", "fromCol": 2, "toCol": 3, "variant": "security" },
+    { "id": "run", "label": "Execute", "fromCol": 4, "toCol": 5, "variant": "emphasis" }
+  ],
+  "groups": [
+    {
+      "id": "fail_closed",
+      "label": "Fail-closed band",
+      "lane": "control",
+      "fromCol": 1,
+      "toCol": 3,
+      "variant": "security"
+    },
+    {
+      "id": "blast",
+      "label": "Blast radius",
+      "lane": "exec",
+      "fromCol": 4,
+      "toCol": 5,
+      "variant": "dashed"
+    }
+  ],
+  "mainPath": ["llm", "dispatch", "hooks_pre", "guardrails", "policy", "sandbox", "hooks_post", "result"],
+  "nodes": [
+    {
+      "id": "llm",
+      "lane": "runtime",
+      "col": 0,
+      "type": "cloud",
+      "label": "RunTurn",
+      "sublabel": "tool_calls",
+      "width": 128,
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb",
+          "line": 145,
+          "end_line": 150,
+          "label": "tool round"
+        }
+      ]
+    },
+    {
+      "id": "result",
+      "lane": "runtime",
+      "col": 5,
+      "type": "backend",
+      "label": "Tool results",
+      "sublabel": "next LLM round",
+      "width": 128,
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb",
+          "line": 156,
+          "end_line": 160,
+          "label": "append results"
+        }
+      ]
+    },
+    {
+      "id": "dispatch",
+      "lane": "pipeline",
+      "col": 1,
+      "type": "backend",
+      "label": "DispatchPipeline",
+      "sublabel": "call(name, args)",
+      "tag": "non-bypassable",
+      "width": 140,
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/dispatch_pipeline.rb",
+          "line": 26,
+          "end_line": 61,
+          "label": "call"
+        }
+      ]
+    },
+    {
+      "id": "hooks_pre",
+      "lane": "pipeline",
+      "col": 2,
+      "type": "messagebus",
+      "label": "pre_hook",
+      "sublabel": "pre_tool_use",
+      "width": 128,
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/dispatch_pipeline.rb",
+          "line": 45,
+          "end_line": 48,
+          "label": "emit_pre"
+        }
+      ]
+    },
+    {
+      "id": "denied",
+      "lane": "pipeline",
+      "col": 4,
+      "type": "security",
+      "label": "Denied",
+      "sublabel": "TOOL_DENIED",
+      "width": 120,
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/dispatch_pipeline.rb",
+          "line": 55,
+          "end_line": 59,
+          "label": "deny path"
+        }
+      ]
+    },
+    {
+      "id": "guardrails",
+      "lane": "control",
+      "col": 2,
+      "type": "security",
+      "label": "ParametricGuardrails",
+      "sublabel": "FS · shell · depth",
+      "tag": "config/guardrails.yml",
+      "width": 148,
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/parametric_guardrails.rb",
+          "line": 46,
+          "end_line": 65,
+          "label": "check_input"
+        }
+      ]
+    },
+    {
+      "id": "policy",
+      "lane": "control",
+      "col": 3,
+      "type": "security",
+      "label": "PolicyGate",
+      "sublabel": "allow · deny · approve",
+      "tag": "config/policy.yml",
+      "width": 140,
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/policy_gate.rb",
+          "line": 23,
+          "end_line": 31,
+          "label": "evaluate"
+        }
+      ]
+    },
+    {
+      "id": "approval",
+      "lane": "control",
+      "col": 4,
+      "type": "security",
+      "label": "Human approval",
+      "sublabel": "durable wait",
+      "width": 128,
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/dispatch_pipeline.rb",
+          "line": 97,
+          "end_line": 125,
+          "label": "require_approval"
+        }
+      ]
+    },
+    {
+      "id": "sandbox",
+      "lane": "exec",
+      "col": 4,
+      "type": "security",
+      "label": "Sandbox Resolver",
+      "sublabel": "microvm · container · process",
+      "tag": "Firecracker-first",
+      "width": 148,
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/sandbox/resolver.rb",
+          "line": 20,
+          "end_line": 34,
+          "label": "for_profile"
+        }
+      ]
+    },
+    {
+      "id": "broker",
+      "lane": "exec",
+      "col": 5,
+      "type": "database",
+      "label": "CredentialBroker",
+      "sublabel": "mint handle · no guest secret",
+      "width": 140,
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/credential_broker.rb",
+          "line": 40,
+          "end_line": 53,
+          "label": "mint"
+        }
+      ]
+    },
+    {
+      "id": "hooks_post",
+      "lane": "pipeline",
+      "col": 5,
+      "type": "messagebus",
+      "label": "post_hook",
+      "sublabel": "post_tool_use",
+      "width": 128,
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/dispatch_pipeline.rb",
+          "line": 84,
+          "end_line": 92,
+          "label": "emit_post"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "e-llm-dispatch", "from": "llm", "to": "dispatch", "label": "invoke tool", "variant": "emphasis" },
+    { "id": "e-dispatch-pre", "from": "dispatch", "to": "hooks_pre", "variant": "emphasis" },
+    { "id": "e-pre-gr", "from": "hooks_pre", "to": "guardrails", "label": "check_input", "variant": "security" },
+    { "id": "e-gr-policy", "from": "guardrails", "to": "policy", "label": "ok", "variant": "emphasis" },
+    { "id": "e-gr-deny", "from": "guardrails", "to": "denied", "label": "fail", "variant": "security", "role": "error" },
+    { "id": "e-pol-sandbox", "from": "policy", "to": "sandbox", "label": "allow", "variant": "emphasis" },
+    { "id": "e-pol-approve", "from": "policy", "to": "approval", "label": "require_approval", "variant": "security", "role": "branch" },
+    { "id": "e-pol-deny", "from": "policy", "to": "denied", "label": "deny", "variant": "security", "role": "error" },
+    { "id": "e-sandbox-broker", "from": "sandbox", "to": "broker", "label": "scoped mint", "variant": "dashed" },
+    { "id": "e-sandbox-post", "from": "sandbox", "to": "hooks_post", "label": "exec result", "variant": "emphasis" },
+    { "id": "e-post-result", "from": "hooks_post", "to": "result", "variant": "emphasis", "role": "return" }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Order is fixed",
+      "items": [
+        "Plugins cannot skip pre_hook → guardrails → PolicyGate → execute → post_hook",
+        "ParametricGuardrails fail closed on FS deny, shell patterns, and subagent depth"
+      ]
+    },
+    {
+      "dot": "orange",
+      "title": "Authority vs blast radius",
+      "items": [
+        "PolicyGate decides allow / deny / require_approval from config/policy.yml",
+        "Sandbox Resolver bounds blast radius; CredentialBroker keeps secrets off the guest"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Runtime loop",
+      "items": [
+        "RunTurn feeds tool_calls into DispatchPipeline and appends results for the next LLM round",
+        "Missing microvm/container backends deny — never silent host fallback"
+      ]
+    }
+  ]
+}

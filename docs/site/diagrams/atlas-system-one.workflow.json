@@ -1,0 +1,318 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Atlas System One vs System Two",
+    "subtitle": "Reactive gateway/chat/cron tick versus deliberative DAG workflows",
+    "output": "docs/site/public/archify/atlas-system-one.html",
+    "visual_preset": "editorial",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:RenaudGAGNON/Atlas.git",
+      "revision": "3243ad878a95618904b5c01e075ddd98468553e5",
+      "link_mode": "local-only"
+    }
+  },
+  "lanes": [
+    { "id": "surface", "label": "Surface" },
+    { "id": "system_one", "label": "System One" },
+    { "id": "shared", "label": "Shared control" },
+    { "id": "system_two", "label": "System Two", "variant": "exception" }
+  ],
+  "phases": [
+    { "id": "intake", "label": "Intake", "fromCol": 0, "toCol": 1 },
+    { "id": "react", "label": "React", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
+    { "id": "deliberate", "label": "Deliberate", "fromCol": 4, "toCol": 5, "variant": "dashed" }
+  ],
+  "groups": [
+    {
+      "id": "s1_loop",
+      "label": "Reactive turn",
+      "lane": "system_one",
+      "fromCol": 1,
+      "toCol": 3,
+      "variant": "emphasis"
+    },
+    {
+      "id": "s2_path",
+      "label": "Durable mission",
+      "lane": "system_two",
+      "fromCol": 2,
+      "toCol": 5,
+      "variant": "dashed"
+    },
+    {
+      "id": "policy_band",
+      "label": "Policy gate",
+      "lane": "shared",
+      "fromCol": 3,
+      "toCol": 4,
+      "variant": "security"
+    }
+  ],
+  "mainPath": ["user", "gateway", "handle", "runturn", "tools", "reply"],
+  "nodes": [
+    {
+      "id": "user",
+      "lane": "surface",
+      "col": 0,
+      "type": "external",
+      "label": "Operator",
+      "sublabel": "Discord / CLI",
+      "width": 128,
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/boot.rb",
+          "line": 8,
+          "end_line": 8,
+          "label": "surfaces"
+        }
+      ]
+    },
+    {
+      "id": "gateway",
+      "lane": "surface",
+      "col": 1,
+      "type": "frontend",
+      "label": "Gateway",
+      "sublabel": "channel + thread",
+      "width": 128,
+      "sources": [
+        {
+          "path": "gems/atlas-gateway/lib/atlas/gateway/application/handle_message.rb",
+          "line": 45,
+          "end_line": 48,
+          "label": "pairing"
+        }
+      ]
+    },
+    {
+      "id": "reply",
+      "lane": "surface",
+      "col": 5,
+      "type": "frontend",
+      "label": "Reply stream",
+      "sublabel": "deltas · thread",
+      "width": 128,
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb",
+          "line": 46,
+          "end_line": 46,
+          "label": "on_delta"
+        }
+      ]
+    },
+    {
+      "id": "handle",
+      "lane": "system_one",
+      "col": 1,
+      "type": "backend",
+      "label": "HandleMessage",
+      "sublabel": "session resolve",
+      "width": 132,
+      "sources": [
+        {
+          "path": "gems/atlas-gateway/lib/atlas/gateway/application/handle_message.rb",
+          "line": 45,
+          "end_line": 55,
+          "label": "call"
+        }
+      ]
+    },
+    {
+      "id": "runturn",
+      "lane": "system_one",
+      "col": 2,
+      "type": "backend",
+      "label": "RunTurn",
+      "sublabel": "FSM + LLM",
+      "tag": "low latency",
+      "width": 132,
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb",
+          "line": 46,
+          "end_line": 55,
+          "label": "RunTurn"
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "lane": "system_one",
+      "col": 3,
+      "type": "backend",
+      "label": "Tools pipeline",
+      "sublabel": "DispatchPipeline",
+      "width": 132,
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/dispatch_pipeline.rb",
+          "line": 26,
+          "end_line": 61,
+          "label": "call"
+        }
+      ]
+    },
+    {
+      "id": "cron",
+      "lane": "system_one",
+      "col": 0,
+      "type": "messagebus",
+      "label": "CronScheduler",
+      "sublabel": "tick loop",
+      "width": 132,
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/supervisor/infrastructure/cron_scheduler.rb",
+          "line": 21,
+          "end_line": 32,
+          "label": "start/tick"
+        }
+      ]
+    },
+    {
+      "id": "boot",
+      "lane": "shared",
+      "col": 1,
+      "type": "backend",
+      "label": "Boot",
+      "sublabel": "surface wiring",
+      "width": 128,
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/boot.rb",
+          "line": 25,
+          "end_line": 36,
+          "label": "Boot.for"
+        }
+      ]
+    },
+    {
+      "id": "memory",
+      "lane": "shared",
+      "col": 2,
+      "type": "database",
+      "label": "Memory recall",
+      "sublabel": "scoped hits",
+      "width": 128,
+      "sources": [
+        {
+          "path": "gems/atlas-memory/lib/atlas/memory/application/recall_memory.rb",
+          "line": 12,
+          "end_line": 20,
+          "label": "RecallMemory"
+        }
+      ]
+    },
+    {
+      "id": "policy",
+      "lane": "shared",
+      "col": 3,
+      "type": "security",
+      "label": "PolicyGate",
+      "sublabel": "guardrails",
+      "tag": "fail-closed",
+      "width": 128,
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/dispatch_pipeline.rb",
+          "line": 55,
+          "end_line": 59,
+          "label": "policy"
+        }
+      ]
+    },
+    {
+      "id": "runwf",
+      "lane": "system_two",
+      "col": 2,
+      "type": "backend",
+      "label": "RunWorkflow",
+      "sublabel": "YAML DAG",
+      "width": 132,
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/supervisor/application/run_workflow.rb",
+          "line": 36,
+          "end_line": 49,
+          "label": "RunWorkflow"
+        }
+      ]
+    },
+    {
+      "id": "checkpoint",
+      "lane": "system_two",
+      "col": 4,
+      "type": "security",
+      "label": "Human step",
+      "sublabel": "approval gate",
+      "width": 128,
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/supervisor/application/run_workflow.rb",
+          "line": 26,
+          "end_line": 26,
+          "label": "human_approval"
+        }
+      ]
+    },
+    {
+      "id": "mission",
+      "lane": "system_two",
+      "col": 5,
+      "type": "database",
+      "label": "Mission state",
+      "sublabel": "durable run",
+      "width": 128,
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/supervisor/application/run_workflow.rb",
+          "line": 22,
+          "end_line": 23,
+          "label": "run_repo"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "e-user-gw", "from": "user", "to": "gateway", "variant": "emphasis" },
+    { "id": "e-gw-handle", "from": "gateway", "to": "handle", "label": "message", "variant": "emphasis" },
+    { "id": "e-boot-handle", "from": "boot", "to": "handle", "label": "wired", "variant": "dashed" },
+    { "id": "e-handle-turn", "from": "handle", "to": "runturn", "label": "turn", "variant": "emphasis" },
+    { "id": "e-turn-tools", "from": "runturn", "to": "tools", "label": "tool rounds", "variant": "emphasis" },
+    { "id": "e-turn-mem", "from": "runturn", "to": "memory", "label": "recall", "variant": "dashed" },
+    { "id": "e-tools-policy", "from": "tools", "to": "policy", "label": "evaluate", "variant": "security" },
+    { "id": "e-tools-reply", "from": "tools", "to": "reply", "label": "result", "variant": "emphasis", "role": "return" },
+    { "id": "e-cron-wf", "from": "cron", "to": "runwf", "label": "due workflow", "variant": "dashed", "role": "branch" },
+    { "id": "e-wf-check", "from": "runwf", "to": "checkpoint", "label": "human?", "variant": "security" },
+    { "id": "e-check-mission", "from": "checkpoint", "to": "mission", "label": "persist", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "System One",
+      "items": [
+        "Gateway HandleMessage drives RunTurn for chat latency",
+        "CronScheduler tick stays on the reactive plane and hands off when a workflow is due"
+      ]
+    },
+    {
+      "dot": "orange",
+      "title": "System Two",
+      "items": [
+        "RunWorkflow owns YAML DAGs, human approval, and durable mission state",
+        "Both planes share Boot wiring and PolicyGate on the tools path"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Shared control",
+      "items": [
+        "DispatchPipeline applies guardrails and PolicyGate before any tool execute",
+        "Memory recall stays light on the reactive path"
+      ]
+    }
+  ]
+}

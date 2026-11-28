@@ -93,4 +93,11 @@ RSpec.describe Atlas::Gateway::SequelConversationStore do
     expect(updated[:category]).to eq("Atlas")
     expect(store.list_threads(surface: "web", category: "Atlas", status: nil).length).to eq(2)
   end
+
+  it "can rebind channel_id when a Discord thread is opened" do
+    thread = store.find_or_create_thread!(surface: "discord", user_id: "u1", channel_id: "parent-chan")
+    updated = store.update_thread!(thread[:id], channel_id: "discord-thread-9")
+    expect(updated[:channel_id]).to eq("discord-thread-9")
+    expect(store.list_threads(surface: "discord", channel_id: "discord-thread-9").map { |t| t[:id] }).to eq([thread[:id]])
+  end
 end

@@ -11,7 +11,9 @@ module Atlas
         handle_slash_command:,
         handle_mission_notify: nil,
         slash_registrar: nil,
-        mission_status_bus: nil
+        mission_status_bus: nil,
+        inbound_audio: nil,
+        inbound_image: nil
       )
         @adapter = adapter
         @handle_message = handle_message
@@ -19,6 +21,8 @@ module Atlas
         @handle_mission_notify = handle_mission_notify
         @slash_registrar = slash_registrar
         @mission_status_bus = mission_status_bus
+        @inbound_audio = inbound_audio
+        @inbound_image = inbound_image
         @running = false
       end
 
@@ -81,7 +85,7 @@ module Atlas
         case event.type
         when "message_received"
           warn "[atlas-gateway] DM/message from #{event.payload[:user_id]}: #{event.payload[:content].to_s[0, 80]}"
-          schedule { @handle_message.call(**message_args(event)) }
+          schedule { dispatch_message(event) }
         when "slash_command"
           warn "[atlas-gateway] slash /#{event.payload[:command]} from #{event.payload[:user_id]}"
           schedule { @handle_slash_command.call(**slash_args(event)) }
@@ -96,13 +100,88 @@ module Atlas
         end
       end
 
+      def dispatch_message(event)
+        args = message_args(event)
+        @handle_message.call(**args)
+      rescue StandardError => e
+        channel_id = event.payload[:channel_id]
+        message_id = event.payload[:message_id]
+        warn "[atlas-gateway] message dispatch failed: #{e.class}: #{e.message}"
+        @adapter.reply(
+          channel_id: channel_id,
+          content: "Error: #{e.message}",
+          reference_message_id: message_id
+        )
+      end
+
       def message_args(event)
+        content = resolve_content(event)
         {
           user_id: event.payload[:user_id],
           channel_id: event.payload[:channel_id],
-          content: event.payload[:content],
-          message_id: event.payload[:message_id]
+          content: content,
+          message_id: event.payload[:message_id],
+          in_thread: truthy?(event.payload[:in_thread]),
+          is_dm: truthy?(event.payload[:is_dm]),
+          parent_channel_id: event.payload[:parent_channel_id]
         }
+      end
+
+      def resolve_content(event)
+        content = event.payload[:content].to_s
+        attachments = Array(event.payload[:attachments])
+        return content if attachments.empty?
+
+        has_audio = attachments.any? do |item|
+          AudioAttachment.from_h(item).audio?
+        end
+        has_image = attachments.any? do |item|
+          ImageAttachment.from_h(item).image?
+        end
+
+        text = content
+
+        if has_image
+          if @inbound_image
+            text = resolve_images(text, attachments, event)
+          elsif text.strip.empty? && !has_audio
+            raise Atlas::Types::ValidationError,
+                  "image attachment received but vision is disabled (enable gateway.discord.vision)"
+          end
+        end
+
+        if has_audio
+          if @inbound_audio
+            text = resolve_audio(text, attachments, event)
+          elsif text.strip.empty?
+            raise Atlas::Types::ValidationError,
+                  "audio attachment received but STT is disabled (enable gateway.discord.stt)"
+          end
+        end
+
+        if text.strip.empty?
+          raise Atlas::Types::ValidationError, "empty content after attachment resolution"
+        end
+
+        text
+      end
+
+      def resolve_images(content, attachments, event)
+        result = @inbound_image.call(content: content, attachments: attachments)
+        raise result.failure if result.failure?
+
+        text = result.value!.to_s
+        warn "[atlas-gateway] vision caption len=#{text.length} for user=#{event.payload[:user_id]}"
+        text
+      end
+
+      def resolve_audio(content, attachments, event)
+        result = @inbound_audio.call(content: content, attachments: attachments)
+        raise result.failure if result.failure?
+
+        text = result.value!.to_s
+        warn "[atlas-gateway] STT transcript len=#{text.length} for user=#{event.payload[:user_id]}"
+        text
       end
 
       def slash_args(event)
@@ -122,6 +201,10 @@ module Atlas
           status: event.payload[:status],
           summary: event.payload[:summary]
         }
+      end
+
+      def truthy?(value)
+        value == true || value.to_s == "true" || value.to_s == "1"
       end
 
       def register_slash_commands

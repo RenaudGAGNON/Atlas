@@ -1,0 +1,157 @@
+---
+title: Memory Fabric
+description: Scopes, types cognitifs, recall hybride, retention et provenance — architecture mémoire cible
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+> Memory Fabric = 4 scopes × 3 types cognitifs, FTS + Qdrant optionnel, retention TTL/decay, provenance et wiki projet.
+
+**Generated:** 2026-10-13 02:54:35 +0200
+
+## Takeaway
+
+La mémoire n’est pas un « RAG unique ». Atlas modèle **scopes** (qui voit quoi), **types cognitifs** (comment c’est stocké), et un **pipeline retention** pour éviter la pollution contextuelle. Le runtime reçoit un *pack* borné, pas le dump de toute la base.
+
+## Rôle
+
+Memory Fabric (`atlas-memory`) est le **store cognitif** de l’Agent OS : faits, préférences, épisodes, procédures, artefacts — avec frontières de visibilité et cycle de vie. Il alimente le packing de contexte *avant* `RunTurn`, et reçoit les retains *après* (async possible).
+
+Il n’orchestre pas les tools ni ne choisit le modèle. Il répond à : *quoi retenir, qui peut le voir, quoi rappeler sous budget, quoi oublier.*
+
+## Fonctionnement
+
+Trois axes orthogonaux :
+
+| Axe | Valeurs | Effet |
+|-----|---------|--------|
+| Scope | `global` · `agent` · `project` · `conversation` | ACL de visibilité |
+| Cognitive type | `semantic` · `episodic` · `procedural` | Stratégie de stockage / rappel |
+| Lifecycle | importance, decay, pin, prune, reflect | Anti-pollution |
+
+**Write** : `RetainMemory` → `Record` (scope, type, kind, provenance) → Postgres FTS (+ Qdrant si `QDRANT_URL`).
+
+**Read** : `RecallMemory` multi-scope → fusion RRF optionnelle → scores / poids (project dominant) → `atlas-context` packe sous budget tokens.
+
+**Lifecycle** : `ReflectJob` distille ; retention score ≈ importance × exp(-λ·days) × access ; prune → `forgotten` (audit) ; projection disque `~/.atlas/memory/…` (L0 / wiki, EPIC-56).
+
+Sans Qdrant → FTS-only (**fail-soft** qualité, pas fail-open sécurité).
+
+## Apport au système
+
+- **Séparation des souvenirs** : préférence agent ≠ fait projet ≠ bruit de conversation
+- **Coût maîtrisé** : recall pondéré + packing → moins de tokens, moins de réponses génériques
+- **Audit** : provenance / explain (cible EPIC-56) → « d’où vient ce fait ? »
+- **Dualité plans** : System One recall léger ; System Two blackboard + procédures ; post-mission Reflect/Retention
+- **Ops** : `atlas memory stats|prune|recall` pour gouverner la pollution sans SQL ad hoc
+
+## Problème
+
+Les agents qui empilent du vecteur sans modèle :
+
+- mélangent souvenirs personnels, projet et conversation ;
+- rappellent des faits périmés avec le même poids qu’une procédure pinée ;
+- saturent le contexte (et la facture tokens) ;
+- n’ont pas d’audit (« d’où vient ce fait ? »).
+
+## Solution
+
+Trois axes orthogonaux :
+
+1. **Scope** — frontière de visibilité (`global` · `agent` · `project` · `conversation`)
+2. **Cognitive type** — nature (`semantic` · `episodic` · `procedural`)
+3. **Lifecycle** — importance, decay, prune, reflect, provenance
+
+Stockage : Postgres FTS comme vérité ; Qdrant optionnel pour le hybrid RRF. Sans `QDRANT_URL` → FTS-only (fail-soft, pas fail-open sécurité).
+
+## Modèle domaine
+
+| Dimension | Valeurs |
+|-----------|---------|
+| Scope | `global` · `agent` · `project` · `conversation` |
+| Cognitive type | `semantic` · `episodic` · `procedural` |
+| Kind | `fact` · `preference` · `artifact` · `episode` · `procedure` |
+
+## Architecture
+
+<ArchifyEmbed
+  src="/archify/atlas-memory.html"
+  title="Atlas Memory Fabric"
+  caption="Retain → Postgres FTS / Qdrant → recall + RRF → context pack · ReflectJob lifecycle"
+  height={620}
+/>
+
+**Write path** : `RetainMemory` construit un `Record` (scope, type, kind, provenance) → `SequelMemoryStore` (+ vecteur si Qdrant dispo).
+
+**Read path** : `RecallMemory` (multi-scope) → fusion RRF si vecteurs → packing sous budget (`atlas-context`).
+
+**Lifecycle** : `ReflectJob` distille ; retention score + prune (EPIC-48) ; projection disque L0 / wiki (EPIC-56).
+
+## Layout disque (projection)
+
+```text
+~/.atlas/memory/
+  user/
+  global/
+  agents/<agent_id>/
+  projects/<project_slug>/
+  conversations/<session_id>/
+```
+
+Utile pour inspection humaine et fork de session — le store SQL reste autoritatif.
+
+## Recall pondéré (cible runtime)
+
+Le supervisor injecte typiquement :
+
+| Scope | Poids indicatif | Intuition |
+|-------|-----------------|-----------|
+| project | ~55 % | Le travail en cours domine |
+| agent | ~20 % | Préférences / style de l’agent |
+| global | ~25 % | Faits stables org-wide |
+
+Puis packing sous budget tokens. Un mauvais poids se voit : trop de global = réponses génériques ; trop de conversation = amnésie projet.
+
+## Retention (EPIC-48)
+
+Forme d’intention : garder ce qui est **important, récent ou souvent accédé** ; oublier le bruit.
+
+- Score ≈ importance × exp(-λ·days) × (1 + 0.1·log(1+access))
+- Prune → status `forgotten` (audit conservé) ; purge Qdrant si dispo
+- Protégés : `procedure`, pin, préférences globales, fort access
+- CLI : `atlas memory stats|prune|recall`
+
+## Port hexagonal
+
+```text
+Atlas::Ports::MemoryStore
+  retain / recall / delete / …
+adapters: SequelMemoryStore, QdrantMemoryAdapter, InMemoryStore
+```
+
+Le domain ne sait pas si on est en SQLite de dev ou PG+Qdrant de prod.
+
+## Intégration System One / Two
+
+| Plan | Usage mémoire |
+|------|----------------|
+| System One | Recall léger en début de tour ; retain facts/preferences |
+| System Two | Blackboard mission + retain procédures / artefacts de step |
+| Post-mission | ReflectJob + RetentionJob |
+
+<Callout type="info">
+  Shared sessions (EPIC-59) : ACL mémoire par rôle membre (viewer = project only ; owner/editor = agent+project+global).
+</Callout>
+
+## Cible optimisée
+
+- Provenance complète sur chaque recall explain
+- Multi-tenant project wiki avec fork/merge
+- Compaction conversation ↔ artifact compress branchée retention
+- Décisions Neo4j (EPIC-17) comme graphe procédural long terme
+
+## Sources
+
+- `docs/epics/EPIC-02-memory-p0.md` · `EPIC-08` · `EPIC-23` · `EPIC-48` · `EPIC-56`
+- `docs/memory-retention.md`
+- `gems/atlas-memory`

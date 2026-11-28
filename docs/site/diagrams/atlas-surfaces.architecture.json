@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "CLI, Admin, MCP & plugins",
+    "subtitle": "All surfaces share Boot · extensions never bypass DispatchPipeline",
+    "output": "docs/site/public/archify/atlas-surfaces.html",
+    "visual_preset": "editorial",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:RenaudGAGNON/Atlas.git",
+      "revision": "3243ad878a95618904b5c01e075ddd98468553e5",
+      "link_mode": "local-only"
+    }
+  },
+  "components": [
+    {
+      "id": "thor",
+      "type": "frontend",
+      "label": "atlas-cli",
+      "sublabel": "Thor commands",
+      "pos": [40, 120],
+      "size": [140, 64],
+      "sources": [{ "path": "gems/atlas-supervisor/lib/atlas/boot.rb", "line": 8, "end_line": 8, "label": "cli" }]
+    },
+    {
+      "id": "api",
+      "type": "frontend",
+      "label": "Operator API",
+      "sublabel": "/v1 + SPA",
+      "pos": [40, 280],
+      "size": [140, 64],
+      "sources": [{ "path": "gems/atlas-supervisor/lib/atlas/boot.rb", "line": 8, "end_line": 8, "label": "admin" }]
+    },
+    {
+      "id": "boot",
+      "type": "backend",
+      "label": "Atlas::Boot",
+      "sublabel": "shared root",
+      "pos": [280, 200],
+      "size": [148, 64],
+      "sources": [{ "path": "gems/atlas-supervisor/lib/atlas/boot.rb", "line": 25, "end_line": 36, "label": "Boot.for" }]
+    },
+    {
+      "id": "plugins",
+      "type": "backend",
+      "label": "Plugins",
+      "sublabel": "manifests",
+      "pos": [520, 80],
+      "size": [140, 64],
+      "sources": [{ "path": "gems/atlas-supervisor/lib/atlas/boot.rb", "line": 52, "end_line": 52, "label": "Registrar" }]
+    },
+    {
+      "id": "mcp",
+      "type": "cloud",
+      "label": "MCP host",
+      "sublabel": "external tools",
+      "pos": [520, 200],
+      "size": [140, 64],
+      "sources": [{ "path": "gems/atlas-supervisor/lib/atlas/boot.rb", "line": 56, "end_line": 56, "label": "attach_mcp" }]
+    },
+    {
+      "id": "packs",
+      "type": "backend",
+      "label": "Tool packs",
+      "sublabel": "tools/packs",
+      "pos": [520, 320],
+      "size": [140, 64],
+      "sources": [{ "path": "gems/atlas-tools/lib/atlas/tools/dispatch_pipeline.rb", "line": 26, "end_line": 40, "label": "registry" }]
+    },
+    {
+      "id": "reg",
+      "type": "backend",
+      "label": "ToolRegistry",
+      "sublabel": "unified",
+      "pos": [760, 200],
+      "size": [140, 64],
+      "sources": [{ "path": "gems/atlas-supervisor/lib/atlas/boot.rb", "line": 42, "end_line": 49, "label": "Registry" }]
+    },
+    {
+      "id": "pipe",
+      "type": "security",
+      "label": "DispatchPipeline",
+      "sublabel": "fail-closed",
+      "pos": [1000, 200],
+      "size": [148, 64],
+      "sources": [{ "path": "gems/atlas-tools/lib/atlas/tools/dispatch_pipeline.rb", "line": 26, "end_line": 61, "label": "call" }]
+    }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Ops surfaces", "wraps": ["thor", "api"], "pad": 24 },
+    { "kind": "region", "label": "Extensions", "wraps": ["plugins", "mcp", "packs"], "pad": 24 },
+    { "kind": "security-group", "label": "Non-bypassable", "wraps": ["pipe"], "pad": 28 }
+  ],
+  "connections": [
+    { "id": "thor-boot", "from": "thor", "to": "boot", "variant": "emphasis" },
+    { "id": "api-boot", "from": "api", "to": "boot", "variant": "emphasis" },
+    { "id": "boot-plug", "from": "boot", "to": "plugins", "label": "load", "variant": "dashed", "fromSide": "top", "toSide": "left" },
+    { "id": "boot-mcp", "from": "boot", "to": "mcp", "label": "attach", "variant": "dashed" },
+    { "id": "boot-packs", "from": "boot", "to": "packs", "label": "register", "variant": "dashed", "fromSide": "bottom", "toSide": "left" },
+    { "id": "plug-reg", "from": "plugins", "to": "reg", "variant": "emphasis" },
+    { "id": "mcp-reg", "from": "mcp", "to": "reg", "variant": "emphasis" },
+    { "id": "packs-reg", "from": "packs", "to": "reg", "variant": "emphasis" },
+    { "id": "boot-reg", "from": "boot", "to": "reg", "label": "Core + hooks", "variant": "emphasis" },
+    { "id": "reg-pipe", "from": "reg", "to": "pipe", "label": "execute", "variant": "security" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "One Boot",
+      "items": [
+        "CLI and Admin are different intents on the same composition root",
+        "Plugins and MCP enrich the registry only"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "No bypass",
+      "items": [
+        "Every tool — Core, pack, plugin, or MCP — hits DispatchPipeline",
+        "Channel auth never substitutes PolicyGate"
+      ]
+    }
+  ]
+}

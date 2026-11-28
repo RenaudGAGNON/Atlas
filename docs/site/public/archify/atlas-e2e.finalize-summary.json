@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "sequence",
+  "quality": "standard",
+  "specification": {
+    "path": "/home/renaud/dev/Atlas/docs/site/diagrams/atlas-e2e.sequence.json",
+    "sha256": "19e70f6bde9c5d26cea8868bba63164629d902ff155cb9234b70667165998eac",
+    "bytes": 5385
+  },
+  "artifact": {
+    "path": "/home/renaud/dev/Atlas/docs/site/public/archify/atlas-e2e.html",
+    "sha256": "1c3c0c654dbee5dc57c2435c83cd3650d4a6c840c94154eca0c6307f3b29fe9c",
+    "bytes": 758457
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/home/renaud/dev/Atlas/docs/site/public/archify/atlas-e2e.finalize.json",
+    "summaryReceipt": "/home/renaud/dev/Atlas/docs/site/public/archify/atlas-e2e.finalize-summary.json",
+    "browserCheckReceipt": "/home/renaud/dev/Atlas/docs/site/public/archify/atlas-e2e.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.0.1",
+    "availableVersion": "3.0.1",
+    "releaseNotes": null,
+    "checkedAt": "2026-10-12T11:03:08.073Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 1811
+}

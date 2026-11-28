@@ -1,0 +1,15 @@
+pack: sandbox_ops
+version: "0.1.0"
+description: >
+  Run short scripts via SandboxRunner. Inherits agent isolation:
+  microvm→Firecracker (preferred for untrusted), container→kern|OCI, process→bwrap.
+roles:
+  - developer
+  - hacker
+tools:
+  - name: sandbox.run_script
+    file: tools/run_script.rb
+    capabilities:
+      - shell:exec
+    require_approval: false
+    description: Execute a shell snippet via SandboxRunner (Firecracker when isolation=microvm)

@@ -3,6 +3,7 @@
 require "zeitwerk"
 
 require "atlas/types"
+require "atlas/ports"
 require "atlas/response"
 require "atlas/runtime"
 require "atlas/tools"

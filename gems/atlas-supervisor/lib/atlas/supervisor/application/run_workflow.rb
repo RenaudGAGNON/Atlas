@@ -152,6 +152,7 @@ module Atlas
         end
 
         run_post_mission_eval(mission: mission, budget: budget, run: finished_run) if eval
+        schedule_memory_jobs!(mission)
 
         unless finished_run.waiting_human?
           notify_complete(mission: mission, run: finished_run)
@@ -464,15 +465,25 @@ module Atlas
 
       def build_router(llm_provider: nil)
         resolver = Atlas::Router::ResolveModel.new
-        return resolver unless llm_provider && resolver.classifier_enabled?
+        classifier = jev_like_classifier
+        if classifier.nil?
+          return resolver unless llm_provider && resolver.classifier_enabled?
 
-        classifier = Atlas::Router::LlmTaskClassifier.new(
-          complete: lambda { |messages:, model:|
-            llm_provider.complete(messages: messages, model: model)
-          },
-          model: resolver.classifier_model
-        )
+          classifier = Atlas::Router::LlmTaskClassifier.new(
+            complete: lambda { |messages:, model:|
+              llm_provider.complete(messages: messages, model: model)
+            },
+            model: resolver.classifier_model
+          )
+        end
         Atlas::Router::ResolveModel.new(classifier: classifier)
+      end
+
+      def jev_like_classifier
+        Atlas::Router::DecisionFactory.build_classifier(config_root: Dir.pwd)
+      rescue StandardError => e
+        warn "[atlas-supervisor] jev-like classifier unavailable: #{e.message}"
+        nil
       end
 
       def wrap_provider(provider, router)
@@ -524,6 +535,11 @@ module Atlas
           budget: budget,
           artifacts: artifacts
         )
+      end
+
+      def schedule_memory_jobs!(mission)
+        memory_store = MemoryContextWiring.memory_store(@db)
+        MemoryContextWiring.schedule_post_mission_memory!(mission: mission, memory_store: memory_store)
       end
 
       class FallbackProviderStub

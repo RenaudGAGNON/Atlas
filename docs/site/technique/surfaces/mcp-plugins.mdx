@@ -1,0 +1,90 @@
+---
+title: MCP & Plugins
+description: Plugin platform, MCP host/serve, tool packs, promotion gate
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+> Extensions via ports : plugins déclaratifs + MCP external — toujours derrière le même DispatchPipeline.
+
+**Generated:** 2026-10-13 02:54:35 +0200
+
+## Takeaway
+
+Atlas s’étend sans forker le Core. Un plugin déclare un manifest, enregistre tools/hooks/skills ; MCP attache des tools externes ; les tool packs Ruby versionnent des familles d’outils. **Aucun** de ces chemins n’exécute hors `DispatchPipeline`.
+
+## Rôle
+
+MCP, plugins et tool packs forment la **couche d’extension** des surfaces. Ils enrichissent le `ToolRegistry` (et parfois hooks / skills / admin UI) sans modifier le Core ni ouvrir une porte d’exécution parallèle.
+
+| Famille | Gem / chemin | Apporte |
+|---------|--------------|---------|
+| Plugins | `atlas-plugins`, `atlas-plugin-*` | Manifest, tools, hooks, skills, admin |
+| MCP | `atlas-mcp` | Host tools externes + `atlas mcp serve` |
+| Tool packs | `tools/packs/`, `ToolPackLoader` | Familles versionnées (`pack.yml`) |
+| Promotion | workshop / staging (EPIC-46/58) | Stage → validate → promote |
+
+## Fonctionnement
+
+1. **Discovery** — `~/.atlas/plugins`, gems `atlas-plugin-*`, packs déclarés
+2. **Registrar** — applique au registry via ports (pas de monkey-patch Core)
+3. **MCP** — attache définitions `mcp:external` ; caps dédiées
+4. **Exec** — uniquement `DispatchPipeline` → guardrails → PolicyGate → sandbox
+5. **Profil** — MCP / packs untrusted → typiquement `microvm` + scopes broker vides
+6. **Promotion** — skills/packs passent un gate avant prod
+
+Auth canal d’un plugin UI ≠ auth outil. Un tool MCP « utile » reste deny si capability / policy refuse.
+
+## Apport au système
+
+- **Évolutivité** : hermes-fc, caveman, codegraph, packs `text` / `sandbox_ops` sans fork
+- **Fail-closed extensions** : impossible d’« exécuter à côté » du pipeline
+- **Confiance graduée** : externe = untrusted par défaut
+- **Gouvernance** : promotion gate et packs versionnés (EPIC-65) pour l’ops
+
+## Problème
+
+Les plateformes agent « ouvertes » laissent souvent un plugin :
+
+- patcher le kernel / monkey-patch ;
+- appeler le shell directement ;
+- contourner l’auth tools.
+
+## Solution Atlas
+
+1. Discovery (`~/.atlas/plugins`, gems `atlas-plugin-*`)
+2. `Plugins::Registrar` applique au registry via ports
+3. MCP host/serve ajoute des définitions `mcp:external`
+4. Tool packs (`tools/packs/`) chargés déclarativement
+5. Promotion gate (EPIC-46) : stage → validate → promote
+
+Auth canal plugin ≠ auth outil. Un MCP externe untrusted hérite typiquement d’un profil `microvm`.
+
+## Architecture
+
+<ArchifyEmbed
+  src="/archify/atlas-surfaces.html"
+  title="CLI, Admin, MCP & plugins"
+  caption="Extensions (plugins · MCP · packs) enrichissent le registry — exécution fail-closed"
+  height={600}
+/>
+
+## Familles
+
+| Famille | Exemples | Note |
+|---------|----------|------|
+| Plugins gems | hermes-fc, caveman, codegraph | Format LLM, compression, codegraph |
+| Tool packs | `text`, `sandbox_ops` | Ruby DSL + `pack.yml` |
+| MCP | host + `atlas mcp serve` | Caps `mcp:external` |
+| Promotion | workshop / staging | EPIC-46 / 58 |
+
+<Callout type="info">
+  Voir [Tools pipeline](/docs/technique/control/tools-pipeline) et [Isolation](/docs/technique/control/isolation-sandbox) pour le contrat d’exécution.
+</Callout>
+
+## Sources
+
+- `gems/atlas-plugins` · `gems/atlas-mcp`
+- `gems/atlas-tools/lib/atlas/tools/tool_pack_loader.rb`
+- `docs/plugins.md` · `docs/tools-packs.md`
+- `docs/epics/EPIC-39-plugin-platform.md` · `EPIC-65-tool-packs-kern.md`

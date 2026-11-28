@@ -135,3 +135,39 @@ RSpec.describe Atlas::Ports::CredentialBroker do
     expect { broker.mint(scope: "git:repo-write", action_digest: "x", agent_id: "a") }.to raise_error(NotImplementedError)
   end
 end
+
+RSpec.describe Atlas::Ports::SpeechToText do
+  let(:stt) do
+    Class.new do
+      include Atlas::Ports::SpeechToText
+    end.new
+  end
+
+  it "raises NotImplementedError for transcribe" do
+    expect { stt.transcribe(audio: "x", filename: "a.ogg") }.to raise_error(NotImplementedError)
+  end
+end
+
+RSpec.describe Atlas::Ports::VisionLanguage do
+  let(:vision) do
+    Class.new do
+      include Atlas::Ports::VisionLanguage
+    end.new
+  end
+
+  it "raises NotImplementedError for describe" do
+    expect { vision.describe(image: "x", filename: "a.png") }.to raise_error(NotImplementedError)
+  end
+end
+
+RSpec.describe Atlas::Ports::DecisionEngine do
+  let(:engine) do
+    Class.new do
+      include Atlas::Ports::DecisionEngine
+    end.new
+  end
+
+  it "raises NotImplementedError for decide" do
+    expect { engine.decide(state: {}, questions: {}) }.to raise_error(NotImplementedError)
+  end
+end

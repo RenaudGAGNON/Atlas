@@ -1,0 +1,26 @@
+# Generic classify-then-summarize pipeline (no domain hardcoding).
+# Pass items + questions via workflow inputs; agent summarizes `decide.kept`.
+workflow:
+  id: decide_then_summarize
+  team: personal
+  trigger: manual
+  inputs:
+    items: array
+    questions: object
+    text_key: string
+    filter: object
+  steps:
+    - id: classify
+      type: tool
+      handler: decide.batch
+      outputs:
+        section: decide
+        key: batch
+    - id: summarize
+      type: agent
+      depends_on: [classify]
+      role: developer
+      inputs: [decide.kept]
+      outputs:
+        section: artifacts
+        key: summary

@@ -17,19 +17,58 @@ module Atlas
 
       def request(action:, context: {})
         request_id = SecureRandom.uuid
-        digest = context[:action_digest] || context["action_digest"] || Digest::SHA256.hexdigest(action.to_s)
+        ctx = stringify_ctx(context)
+        digest = ctx["action_digest"] || Digest::SHA256.hexdigest(
+          [
+            action.to_s,
+            ctx["actor"].to_s,
+            ctx["session_id"].to_s,
+            ctx["args_digest"].to_s,
+            ctx["cwd"].to_s
+          ].join("|")
+        )
         now = Time.now
         row = {
           id: request_id,
           action: action.to_s,
           action_digest: digest,
-          context: encode_json(context),
+          context: encode_json(ctx.merge(
+                                 "actor" => ctx["actor"],
+                                 "session_id" => ctx["session_id"],
+                                 "action_digest" => digest
+                               )),
           status: "pending",
           created_at: now,
           expires_at: now + @ttl
         }
         @db[:approval_requests].insert(row)
-        { approved: false, request_id: request_id, pending: true, action_digest: digest }
+        {
+          approved: false,
+          request_id: request_id,
+          pending: true,
+          action_digest: digest,
+          actor: ctx["actor"],
+          session_id: ctx["session_id"]
+        }
+      end
+
+      def verify_execution!(request_id:, action_digest:, context: {})
+        row = @db[:approval_requests][id: request_id]
+        raise Atlas::Types::ValidationError, "approval not found" unless row
+        raise Atlas::Types::ValidationError, "approval not approved" unless row[:status] == "approved"
+        raise Atlas::Types::ValidationError, "action digest mismatch" unless row[:action_digest] == action_digest
+
+        stored = decode_json(row[:context])
+        ctx = stringify_ctx(context)
+        %w[actor session_id].each do |key|
+          next if ctx[key].to_s.empty? || stored[key].to_s.empty?
+          raise Atlas::Types::ValidationError, "#{key} drift" unless stored[key].to_s == ctx[key].to_s
+        end
+        if ctx["args_digest"] && stored["args_digest"] && ctx["args_digest"] != stored["args_digest"]
+          raise Atlas::Types::ValidationError, "args digest drift"
+        end
+
+        true
       end
 
       def pending?(request_id:)
@@ -49,15 +88,6 @@ module Atlas
           resolved_at: Time.now
         )
         { approved: approved, request_id: request_id, reason: reason }
-      end
-
-      def verify_execution!(request_id:, action_digest:)
-        row = @db[:approval_requests][id: request_id]
-        raise Atlas::Types::ValidationError, "approval not found" unless row
-        raise Atlas::Types::ValidationError, "approval not approved" unless row[:status] == "approved"
-        raise Atlas::Types::ValidationError, "action digest mismatch" unless row[:action_digest] == action_digest
-
-        true
       end
 
       def list_pending
@@ -82,6 +112,20 @@ module Atlas
       end
 
       private
+
+      def stringify_ctx(context)
+        (context || {}).transform_keys(&:to_s)
+      end
+
+      def decode_json(value)
+        case value
+        when String then JSON.parse(value)
+        when Hash then value.transform_keys(&:to_s)
+        else {}
+        end
+      rescue StandardError
+        {}
+      end
 
       def expired?(row)
         expires = row[:expires_at]

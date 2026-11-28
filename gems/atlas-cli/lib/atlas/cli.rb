@@ -35,6 +35,10 @@ require_relative "cli/application/session_commands"
 require_relative "cli/application/improve_commands"
 require_relative "cli/application/rex_commands"
 require_relative "cli/application/mission_notify"
+require_relative "cli/application/memory_commands"
+require_relative "cli/application/skill_commands"
+require_relative "cli/application/tool_commands"
+require_relative "cli/application/secrets_commands"
 require_relative "cli/adapters/thor_cli"
 
 module Atlas

@@ -14,8 +14,10 @@ llm:
       base_url: http://localhost:11434/v1
       api_key: ollama
     llama-server:
-      label: llama-server (local)
-      base_url: http://127.0.0.1:8085
+      label: llama-server router (local)
+      # Router on :8089 — models: codeer (chat) + jev-classifier (systemone)
+      base_url: http://127.0.0.1:8089/v1
+      api_key: local
   models:
     auto:
       label: OpenRouter — routage auto
@@ -31,7 +33,14 @@ llm:
       label: Qwen 7B (Ollama)
       provider: ollama
       model: qwen2.5:7b
-    gemma4-coding-Q3_K_M:
-      label: Gemma4
+    # Local router aliases (ids from GET /v1/models)
+    coder:
+      label: Qwen2.5 Coder (llama-server)
       provider: llama-server
-      model: gemma4-coding-Q3_K_M
+      model: coder
+      description: Chat/code model on the local llama-server router.
+    jev-classifier:
+      label: Laya / Jev-classifier (System One)
+      provider: llama-server
+      model: jev-classifier
+      description: Native decision model via POST /v1/systemone (not chat).

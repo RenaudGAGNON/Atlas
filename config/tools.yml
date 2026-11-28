@@ -1,0 +1,19 @@
+# Tool packs — reusable Ruby tools for Atlas agents (EPIC-65).
+#
+# Sandbox continuum (Firecracker-first):
+#   isolation:microvm   → Firecracker (untrusted / high impact)
+#   isolation:container → kern (optional) then podman/docker
+#   isolation:process   → bwrap / host policy (trusted)
+#
+# kern install (container rung only): https://getkern.dev/#install
+# Firecracker: bin/install-firecracker
+tools:
+  roots:
+    - tools/packs
+  enabled_packs:
+    - text
+    - sandbox_ops
+  kern:
+    image: alpine:3.20
+    memory: 256m
+    security_profile: untrusted

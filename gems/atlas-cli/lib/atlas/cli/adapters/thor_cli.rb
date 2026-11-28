@@ -28,8 +28,24 @@ module Atlas
         end
 
         desc "doctor", "Check local infrastructure"
+        option :repair, type: :boolean, default: false, desc: "Propose or apply bounded repairs"
+        option :dry_run, type: :boolean, default: true, desc: "With --repair, only print plan"
+        option :json, type: :boolean, default: false
         def doctor
           Atlas::CLI::EnvFile.load!
+          if options[:repair]
+            result = Atlas::CLI::Doctor.repair(dry_run: options[:dry_run])
+            if options[:json]
+              require "json"
+              puts JSON.pretty_generate(result)
+            else
+              mode = result[:dry_run] ? "dry-run" : "applied"
+              puts "doctor repair #{mode}: #{result[:plan].size} actions"
+              result[:plan].each { |a| puts "  - #{a[:id]}: #{a[:action]}" }
+            end
+            return
+          end
+
           Atlas::CLI::Doctor.run.each do |check|
             label = format("%-10s", check.name)
             puts "[#{check.status}] #{label} #{check.message}"
@@ -213,13 +229,28 @@ module Atlas
         desc "credentials SUBCOMMAND", "Credential broker (scopes / mint)"
         subcommand "credentials", Commands::Credentials
 
+        desc "memory SUBCOMMAND", "Memory stats / prune / recall"
+        subcommand "memory", Commands::Memory
+
+        desc "skill SUBCOMMAND", "Skills workshop (stage / promote / cards)"
+        subcommand "skill", Commands::Skill
+
+        desc "tool SUBCOMMAND", "Reusable Ruby tool packs + sandbox doctor"
+        subcommand "tool", Commands::Tool
+
+        desc "secrets SUBCOMMAND", "SecretRef placeholders / mint"
+        subcommand "secrets", Commands::Secrets
+
+        desc "update SUBCOMMAND", "Update / install health checks"
+        subcommand "update", Commands::Update
+
         desc "agent SUBCOMMAND", "Inspect agents and security profiles"
         subcommand "agent", Commands::Agent
 
         desc "egress SUBCOMMAND", "Network egress profiles / local proxy"
         subcommand "egress", Commands::Egress
 
-        desc "cron SUBCOMMAND", "Workflow cron scheduler"
+        desc "cron SUBCOMMAND", "Schedule tasks and workflow cron"
         subcommand "cron", Commands::Cron
       end
     end

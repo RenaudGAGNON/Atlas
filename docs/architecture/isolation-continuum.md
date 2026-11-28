@@ -112,5 +112,6 @@ Règles non négociables :
 | **53** | Brokers + CLI + ENV sanitisé + GatewayBroker git/HTTPS | Audit mint → session log |
 | **54** | Container + **Firecracker réel** (`bin/install-firecracker`, doctor) | Warm pool ; tap net ; jailer default |
 | **55** | TaintTracker + injection SessionSecurity default | Taint FS ; multi-tools |
+| **65** | Tool packs ; **Firecracker-first** pour untrusted ; kern optionnel sur `container` | Pack.yml force-microvm |
 
 Specs continuum + `session_security_spec` : **verts**.

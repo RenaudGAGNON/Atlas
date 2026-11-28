@@ -1,0 +1,105 @@
+---
+title: Catalogue des composants
+description: Rôle, fonctionnement et apport de chaque composant Atlas Agent OS
+---
+
+import { Cards, Card } from 'fumadocs-ui/components/card';
+import { Callout } from 'fumadocs-ui/components/callout';
+
+> Une fiche par composant : **rôle** (où il se place), **fonctionnement** (comment il agit), **apport** (ce qu’il change pour le système).
+
+**Generated:** 2026-10-13 02:54:35 +0200
+
+## Takeaway
+
+Atlas n’est pas une collection de gems indépendantes : chaque composant a une **responsabilité exclusive** et un **contrat** avec les autres. Ce catalogue donne la carte mentale ; les pages liées détaillent le flux et les invariants.
+
+<Callout type="info">
+  Règle de lecture : si tu cherches *où brancher un canal*, commence par Surfaces ; *ce qu’un agent a le droit de faire*, Control ; *comment un tour se déroule*, Cognition ; *chat vs mission*, Orchestration.
+</Callout>
+
+## Control plane
+
+| Composant | Rôle | Apport clé |
+|-----------|------|------------|
+| [Tools pipeline](/docs/technique/control/tools-pipeline) | Seule porte d’exécution des tools LLM | Fail-closed unique CLI / Discord / MCP / cron |
+| [Isolation & sandbox](/docs/technique/control/isolation-sandbox) | Borne le blast radius (process → microvm) | Untrusted ≠ host shell ; deny si runtime manquant |
+| [Credentials](/docs/technique/control/credentials) | Secrets hors guest via broker + handles | PAT jamais dans l’environnement sandbox |
+
+## Cognition
+
+| Composant | Rôle | Apport clé |
+|-----------|------|------------|
+| [Runtime RunTurn](/docs/technique/cognition/runtime) | FSM d’un tour agent (LLM ↔ tools) | Boucle interruptible, bornée, observable |
+| [Memory Fabric](/docs/technique/cognition/memory-fabric) | Mémoire multi-scope / multi-type | Contexte utile sans dump ni pollution |
+| [Context & Router](/docs/technique/cognition/context-router) | Budget tokens + choix de modèle | Coût / qualité maîtrisés avant l’appel LLM |
+
+## Orchestration
+
+| Composant | Rôle | Apport clé |
+|-----------|------|------------|
+| [System One](/docs/technique/orchestration/system-one) | Plan réactif (chat, gateway, tick cron) | Latence sans confondre chat et mission |
+| [Workflows & missions](/docs/technique/orchestration/workflows) | Plan délibératif (DAG YAML durable) | Reprise, checkpoints humains, topologie versionnée |
+| [Teams & Agents](/docs/technique/orchestration/teams-agents) | Identité, rôles, overlays tools | Isolation et caps *avant* PolicyGate |
+
+## Surfaces
+
+| Composant | Rôle | Apport clé |
+|-----------|------|------------|
+| [Gateway Discord](/docs/technique/surfaces/gateway) | Canal humain System One | Pairing + threads ; pas d’auth tools |
+| [CLI & Admin](/docs/technique/surfaces/cli-admin) | Ops / Operator API | Même Boot que la prod, surface privilégiée |
+| [MCP & Plugins](/docs/technique/surfaces/mcp-plugins) | Extensions registry | Enrichit sans court-circuiter le pipeline |
+
+## Composition root
+
+| Composant | Rôle | Apport clé |
+|-----------|------|------------|
+| `Atlas::Boot` | Câblage unique multi-surface | Même registry, hooks, guardrails partout |
+| Principes | [Architecture cible](/docs/technique/architecture-cible) | Hexagonal, control ≠ execution |
+| Stack | [Stack cible](/docs/technique/stack-cible) | Choix techniques et maturité |
+
+## Comment les pièces s’emboîtent
+
+```mermaid
+flowchart LR
+  subgraph surfaces [Surfaces]
+    GW[Gateway]
+    CLI[CLI / Admin]
+    MCP[MCP / Plugins]
+  end
+  Boot[Atlas::Boot]
+  subgraph orch [Orchestration]
+    S1[System One]
+    S2[System Two]
+    Agents[Teams / Agents]
+  end
+  subgraph cog [Cognition]
+    RT[RunTurn]
+    CTX[Context / Router]
+    MEM[Memory Fabric]
+  end
+  subgraph ctrl [Control]
+    DP[DispatchPipeline]
+    SB[Sandbox]
+    CB[CredentialBroker]
+  end
+  GW --> Boot
+  CLI --> Boot
+  MCP --> Boot
+  Boot --> Agents
+  Boot --> S1
+  Boot --> S2
+  S1 --> RT
+  S2 --> RT
+  RT --> CTX
+  RT --> MEM
+  RT --> DP
+  DP --> SB
+  DP --> CB
+```
+
+<Cards>
+  <Card title="Big picture" href="/docs/technique" description="Les quatre plans et le why Agent OS" />
+  <Card title="Architecture cible" href="/docs/technique/architecture-cible" description="Hexagonal, Boot, flux bout-en-bout" />
+  <Card title="Tools pipeline" href="/docs/technique/control/tools-pipeline" description="Cœur du fail-closed" />
+</Cards>

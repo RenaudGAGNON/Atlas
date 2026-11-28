@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "446f1fc0-2423-4980-bc6e-cf9e3ae4ee6d",
+  "status": "current",
+  "command": "deliver",
+  "type": "lifecycle",
+  "input": "/home/renaud/dev/Atlas/docs/site/diagrams/atlas-runtime.lifecycle.json",
+  "output": "/home/renaud/dev/Atlas/docs/site/public/archify/atlas-runtime.html",
+  "specification": {
+    "sha256": "2af5193f7916a646507e1d59d512c17872c022d9f4a38e6f948d50eac0aa6966",
+    "bytes": 5885
+  },
+  "artifact": {
+    "sha256": "0d0e9d3264af0c0fbbc9f13f7b08fd5e0990d830e1ef4218466aba239d41e6ab",
+    "bytes": 766048
+  }
+}

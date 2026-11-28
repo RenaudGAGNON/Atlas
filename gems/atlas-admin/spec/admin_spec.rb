@@ -185,6 +185,28 @@ RSpec.describe Atlas::Admin::App do
     cron = JSON.parse(req.get("/v1/cron").body)
     expect(cron).to have_key("runs")
     expect(cron).to have_key("workflow_paths")
+    expect(cron).to have_key("scheduled_jobs")
+  end
+
+  it "exposes effective Discord gateway config" do
+    boot = Atlas::Boot.for(surface: :admin, load_mcp: false, load_plugins: false)
+    app_with_boot = described_class.new(db: db, graph_store: graph_store, boot: boot, config_root: Dir.pwd)
+    req = Rack::MockRequest.new(app_with_boot)
+
+    gateway = JSON.parse(req.get("/v1/gateway").body)
+    expect(gateway["surface"]).to eq("discord")
+    expect(gateway["config_present"]).to eq(true)
+    expect(gateway["token_env"]).to eq("DISCORD_BOT_TOKEN")
+    expect(gateway["allowed_users"]).to include("427931391989121024")
+    expect(gateway["pairing_enabled"]).to eq(true)
+    expect(gateway["pairing_code"]).to eq("ATLAS-PAIR")
+    expect(gateway["agent_bindings"]).to include(
+      hash_including(
+        "agent_id" => "architect",
+        "channel_id" => "1544152573441876039"
+      )
+    )
+    expect(gateway).to have_key("service_channels")
   end
 
   it "deletes a chat thread via DELETE /v1/chat/threads/:id" do

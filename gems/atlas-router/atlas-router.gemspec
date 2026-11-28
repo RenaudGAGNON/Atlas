@@ -19,6 +19,7 @@ Gem::Specification.new do |spec|
   end
   spec.require_paths = ["lib"]
 
+  spec.add_dependency "atlas-ports", "~> 0.1"
   spec.add_dependency "atlas-response", "~> 0.1"
   spec.add_dependency "atlas-types", "~> 0.1"
   spec.add_dependency "yaml", "~> 0.4"

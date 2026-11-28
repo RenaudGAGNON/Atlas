@@ -1,0 +1,106 @@
+---
+title: Documentation technique
+description: Big picture Atlas Agent OS — plans control, cognition, orchestration, surfaces
+---
+
+import { Cards, Card } from 'fumadocs-ui/components/card';
+import { Callout } from 'fumadocs-ui/components/callout';
+
+> Atlas = Agent OS hexagonal : surfaces → `Boot` → dual System One / Two → tools pipeline fail-closed (guardrails → PolicyGate → sandbox).
+
+**Generated:** 2026-10-13 02:54:35 +0200
+
+## Qu’est-ce qu’Atlas ?
+
+Atlas n’est **pas** un chatbot wrappé autour d’un LLM. C’est un **Agent OS** : un runtime d’exécution d’agents avec surfaces d’entrée (CLI, Discord, cron, admin, MCP), un composition root unique (`Atlas::Boot`), une FSM de tour (`RunTurn`), une mémoire multi-scope, et surtout un **control plane** qui décide ce qu’un agent a le droit de faire avant que le sandbox n’exécute quoi que ce soit.
+
+Le problème qu’on résout : les agents LLM qui « appellent des tools » deviennent dangereux dès qu’ils touchent le shell, le FS ou le réseau. Les frameworks chat typiques mélangent auth canal, prompt, et exécution. Atlas sépare volontairement :
+
+1. **Qui parle** (pairing gateway, surface Boot)
+2. **Quelle intention** (PolicyGate + guardrails + capabilities)
+3. **Où ça tourne** (process / container / Firecracker)
+4. **Avec quels secrets** (CredentialBroker — hors guest)
+
+## Big picture
+
+<ArchifyEmbed
+  src="/archify/atlas-architecture.html"
+  title="Atlas Agent OS — architecture cible"
+  caption="Vue d’ensemble evidence-linked : surfaces, Boot, System One/Two, tools, policy, sandbox, memory"
+  height={720}
+/>
+
+Lecture recommandée du schéma : de gauche à droite. Les opérateurs entrent par une surface ; `Boot` câble le registry, les plugins et les rôles ; le plan **réactif** (HandleMessage → RunTurn) traite le chat ; le plan **délibératif** (Cron → RunWorkflow) porte les missions durables ; tout tool passe par `DispatchPipeline` avant sandbox / mémoire / LLM.
+
+<Callout type="info">
+  Navigation par **plan** (pas une page par gem) : control → cognition → orchestration → surfaces. Chaque fiche détaille **rôle**, **fonctionnement** et **apport au système**.
+</Callout>
+
+## Catalogue composants
+
+Pour une vue tabulaire (rôle + apport) de chaque pièce : **[Catalogue des composants](/docs/technique/composants)**.
+
+## Les quatre plans
+
+| Plan | Question qu’il répond | Entrée doc |
+|------|------------------------|------------|
+| **Control** | Que peut faire l’agent, et avec quel blast radius ? | [Tools pipeline](/docs/technique/control/tools-pipeline) |
+| **Cognition** | Comment pense-t-il un tour (contexte, modèle, mémoire) ? | [Runtime](/docs/technique/cognition/runtime) |
+| **Orchestration** | Chat rapide vs mission DAG durable ? | [System One](/docs/technique/orchestration/system-one) |
+| **Surfaces** | Comment les humains / systèmes externes branchent-ils ? | [Gateway](/docs/technique/surfaces/gateway) |
+
+<Cards>
+  <Card
+    title="Control plane"
+    href="/docs/technique/control/tools-pipeline"
+    description="DispatchPipeline · guardrails · PolicyGate · isolation · credentials"
+  />
+  <Card
+    title="Cognition"
+    href="/docs/technique/cognition/runtime"
+    description="RunTurn FSM · Memory Fabric · context packing · model router"
+  />
+  <Card
+    title="Orchestration"
+    href="/docs/technique/orchestration/system-one"
+    description="System One/Two · workflows DAG · teams & agents"
+  />
+  <Card
+    title="Surfaces"
+    href="/docs/technique/surfaces/gateway"
+    description="Gateway Discord · CLI / Admin · MCP & plugins"
+  />
+</Cards>
+
+## Solutions structurantes
+
+### Composition root unique
+
+Tout câblage passe par `Atlas::Boot.for(surface:)`. Pas de « petit script qui enregistre trois tools à la main » : CLI, gateway, cron et admin reçoivent le même registry, les mêmes hooks, les mêmes guardrails. Ça évite les divergences de sécurité entre surfaces.
+
+### Fail-closed par défaut
+
+Si Firecracker n’est pas installé et que le profil exige `microvm`, l’outil est **refusé** — on ne bascule pas silencieusement sur le shell host. Même logique pour capabilities manquantes, guardrails, PolicyGate `deny`.
+
+### Dualité System One / System Two
+
+Inspirée des Agent OS modernes (automations OpenClaw, harness type DeepSeek) : le chat reste une boucle basse latence ; les missions connues deviennent des DAG YAML avec checkpoints humains. Le cron tick est System One (scheduling) mais peut handoff vers System Two (exécution durable).
+
+### Hexagonal par gem
+
+Chaque bounded context (`atlas-memory`, `atlas-runtime`, …) isole `domain` / `application` / `infrastructure`. Le domain ne connaît ni Sequel ni Discord. Les ports (`atlas-ports`) définissent les contrats ; les adapters les implémentent. Détail : [Principes hexagonaux](/docs/technique/architecture-cible).
+
+## Références transverses
+
+<Cards>
+  <Card title="Catalogue composants" href="/docs/technique/composants" description="Rôle · fonctionnement · apport de chaque pièce" />
+  <Card title="Principes hexagonaux" href="/docs/technique/architecture-cible" description="Couches gem, dépendances, flux message → réponse" />
+  <Card title="Stack cible" href="/docs/technique/stack-cible" description="Ruby, données, LLM, maturité" />
+</Cards>
+
+## Sources
+
+- `docs/architecture/hexagonal.md`
+- `docs/architecture/isolation-continuum.md`
+- `docs/epics/README.md`
+- `gems/atlas-supervisor/lib/atlas/boot.rb`

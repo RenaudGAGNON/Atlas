@@ -1,0 +1,132 @@
+---
+title: Tools pipeline & guardrails
+description: DispatchPipeline — hooks, ParametricGuardrails, PolicyGate, sandbox, broker
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+> Chaîne fixe et non contournable : `pre_hook → guardrails → PolicyGate → execute → post_hook`.
+
+**Generated:** 2026-10-13 02:54:35 +0200
+
+## Takeaway
+
+Le control plane outils vit dans `atlas-tools`. Les plugins enrichissent le registry ; ils **ne court-circuitent pas** `DispatchPipeline`. C’est le cœur du fail-closed Atlas : le modèle peut *proposer* un tool call ; seule cette chaîne peut *autoriser* l’exécution.
+
+## Rôle
+
+`DispatchPipeline` est la **seule porte d’exécution** des tools LLM. Il siège entre `RunTurn` (qui parse les `tool_calls`) et le sandbox / broker. Sa mission : transformer une intention modèle en résultat **autorisé, validé, isolé** — ou en deny explicite avec code (`TOOL_DENIED`, validation, guardrail, policy).
+
+Il ne choisit ni le modèle, ni le canal Discord, ni le DAG workflow. Il répond uniquement à : *cet agent, avec ces caps, peut-il exécuter cet outil avec ces arguments, et comment ?*
+
+## Fonctionnement
+
+Entrée unique : `DispatchPipeline#call(name, arguments)`. Chaîne fixe :
+
+1. **Résolution** — tool inconnu → deny ; capabilities manquantes → `TOOL_DENIED`
+2. **Schéma** — Dry-schema / JSON schema ; aliases de params ; échec → `validation_failed`
+3. **`pre_hook`** — deny / modify déterministe (`config/hooks.yml`)
+4. **Secrets params** — résolution éventuelle via broker (handles, pas plaintext guest)
+5. **Hook shell** — événement `before_shell_execution` si `shell`
+6. **`ParametricGuardrails#check_input`** — FS, patterns, profondeur subagent, tailles
+7. **`PolicyGate#evaluate`** — `allow` | `deny` | `require_approval` (+ `action_digest`)
+8. **`execute`** — sandbox du `SecurityProfile` (process / container / microvm)
+9. **`post_hook`** + éventuel `check_output`
+
+Toute exception pendant l’exec produit une réponse `PARTIAL` et un post-hook failure — pas un crash silencieux du tour.
+
+## Apport au système
+
+| Sans pipeline | Avec DispatchPipeline |
+|---------------|------------------------|
+| Chaque surface / plugin invente sa policy | Une règle pour CLI, Discord, MCP, cron, workflows |
+| Le LLM « exécute » | Le LLM *propose* ; le control plane *dispose* |
+| Fallback host si sandbox down | Fail-closed → deny |
+| Auth canal = auth tools | Pairing Discord ≠ `shell:exec` |
+
+En pratique : on peut brancher un MCP hostile ou un pack tiers **sans** élargir la surface d’attaque du Core — ils n’entrent que via le registry, et sortent uniquement par cette chaîne.
+
+## Problème
+
+Sans pipeline unique :
+
+- un plugin MCP pourrait exécuter du code « à côté » ;
+- un hook malveillant ou un tool pack pourrait skip la policy ;
+- CLI et Discord auraient des règles différentes ;
+- on confondrait « user pairé sur Discord » avec « shell:exec autorisé ».
+
+## Solution retenue
+
+Une seule classe d’entrée : `DispatchPipeline#call(name, arguments)`. Ordre **fixe**, documenté, testé :
+
+1. Résoudre la définition + vérifier les **capabilities** accordées
+2. Valider le schéma d’arguments
+3. `pre_hook` (deny / modify possibles)
+4. `ParametricGuardrails#check_input` (FS, shell, profondeur subagent, taille)
+5. `PolicyGate#evaluate` → `allow` | `deny` | `require_approval`
+6. `execute` via le sandbox du `SecurityProfile`
+7. `post_hook` + éventuel `check_output`
+
+## Architecture
+
+<ArchifyEmbed
+  src="/archify/atlas-tools-pipeline.html"
+  title="Atlas tools pipeline — fail-closed"
+  caption="RunTurn → DispatchPipeline → guardrails → PolicyGate → sandbox / broker"
+  height={680}
+/>
+
+## Couches — rôle de chacune
+
+| Couche | Classe | Config | Ce qu’elle décide |
+|--------|--------|--------|-------------------|
+| Capabilities | `ToolRegistry` | rôle / agent | Le tool existe-t-il *pour cet agent* ? |
+| Hooks | `HookRunner` | `config/hooks.yml` | Interception déterministe (privacy, audit, deny) |
+| Guardrails | `ParametricGuardrails` | `config/guardrails.yml` | Patterns dangereux, paths, profondeur — **avant** la policy |
+| Policy | `PolicyGate` | `config/policy.yml` | Intention métier : allow / deny / approval + `action_digest` |
+| Isolation | `Sandbox::Resolver` | SecurityProfile | Où tourne la commande (process → container → microvm) |
+| Secrets | `CredentialBroker` | scopes agent | Comment obtenir un secret **sans** le mettre dans le guest |
+
+### Pourquoi guardrails *et* PolicyGate ?
+
+Ils ne se remplacent pas.
+
+- **Guardrails** = filet paramétrique, rapide, local (deny shell `rm -rf /`, paths Atlas protégés, max depth subagent).
+- **PolicyGate** = décision d’autorité contextualisée (surface, rôle, mission, caps) avec digest pour l’approval durable et le broker.
+
+Un bug « allow » en PolicyGate reste borné par le sandbox + broker. Un oubli de policy est rattrapé en partie par les guardrails — défense en profondeur, pas une seule porte.
+
+### Approvals
+
+`require_approval` ne « poll » pas le chat : l’action est digérée (`action_digest`), stockée, et reprend quand un humain (CLI / Admin / human step workflow) valide. Ça aligne chat et missions System Two.
+
+## Règles fail-closed
+
+1. Capability manquante → `TOOL_DENIED` avant toute exécution
+2. Guardrail `check_input` fail → deny (on n’atteint même pas PolicyGate)
+3. Policy `deny` → deny ; `require_approval` → wait durable
+4. Backend sandbox indisponible → deny (jamais fallback host silencieux)
+
+<Callout type="warn">
+  Channel auth (gateway pairing) ≠ tool auth. Un user pairé peut toujours être refusé par PolicyGate / guardrails. À l’inverse, un tool « allow » en local trusted n’implique pas qu’il soit safe sur Discord.
+</Callout>
+
+## Contrats pour les extensions
+
+- **Plugins / MCP / packs** : enregistrent des définitions dans le registry. Exécution = toujours `DispatchPipeline`.
+- **Handlers workflow** (`git.*`, `fs.*`, …) : ce ne sont pas des tools LLM ; chemin YAML distinct, mais les caps dangereuses restent sous policy quand applicable.
+- **Overlay rôle** (`tools.allow` / `deny`) : filtre *avant* le pipeline ; ne remplace pas PolicyGate.
+
+## Voir aussi
+
+- [Isolation & sandbox](/docs/technique/control/isolation-sandbox) — blast radius
+- [Credentials](/docs/technique/control/credentials) — secrets hors guest
+- [Runtime](/docs/technique/cognition/runtime) — qui appelle le pipeline
+
+## Sources
+
+- `gems/atlas-tools/lib/atlas/tools/dispatch_pipeline.rb`
+- `gems/atlas-tools/lib/atlas/tools/parametric_guardrails.rb`
+- `gems/atlas-tools/lib/atlas/tools/policy_gate.rb`
+- `docs/architecture/isolation-continuum.md`
+- `docs/epics/EPIC-27-policy-gate.md` · `EPIC-37-guardrails.md`

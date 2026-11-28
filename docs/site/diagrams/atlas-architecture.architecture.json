@@ -1,0 +1,357 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Atlas Agent OS — target architecture",
+    "subtitle": "Surfaces → Boot → reactive runtime / workflows → tools, sandbox, memory",
+    "output": "docs/site/public/archify/atlas-architecture.html",
+    "visual_preset": "editorial",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:RenaudGAGNON/Atlas.git",
+      "revision": "3243ad878a95618904b5c01e075ddd98468553e5",
+      "link_mode": "local-only"
+    }
+  },
+  "components": [
+    {
+      "id": "operators",
+      "type": "external",
+      "label": "Operators",
+      "sublabel": "Discord · CLI · Admin",
+      "pos": [40, 300],
+      "size": [140, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/boot.rb",
+          "line": 8,
+          "end_line": 8,
+          "label": "SURFACES"
+        }
+      ]
+    },
+    {
+      "id": "boot",
+      "type": "backend",
+      "label": "Atlas::Boot",
+      "sublabel": "composition root",
+      "tag": "for(surface:)",
+      "pos": [280, 300],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/boot.rb",
+          "line": 25,
+          "end_line": 36,
+          "label": "Boot.for"
+        }
+      ]
+    },
+    {
+      "id": "gateway",
+      "type": "frontend",
+      "label": "HandleMessage",
+      "sublabel": "gateway pairing + thread",
+      "pos": [540, 300],
+      "size": [152, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-gateway/lib/atlas/gateway/application/handle_message.rb",
+          "line": 45,
+          "end_line": 55,
+          "label": "HandleMessage"
+        }
+      ]
+    },
+    {
+      "id": "cron",
+      "type": "messagebus",
+      "label": "CronScheduler",
+      "sublabel": "tick → due workflows",
+      "pos": [540, 120],
+      "size": [152, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/supervisor/infrastructure/cron_scheduler.rb",
+          "line": 39,
+          "end_line": 47,
+          "label": "tick"
+        }
+      ]
+    },
+    {
+      "id": "runtime",
+      "type": "backend",
+      "label": "RunTurn",
+      "sublabel": "LLM FSM + tool rounds",
+      "pos": [800, 300],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb",
+          "line": 46,
+          "end_line": 55,
+          "label": "RunTurn.call"
+        }
+      ]
+    },
+    {
+      "id": "workflow",
+      "type": "backend",
+      "label": "RunWorkflow",
+      "sublabel": "DAG · checkpoints",
+      "pos": [800, 120],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/supervisor/application/run_workflow.rb",
+          "line": 5,
+          "end_line": 49,
+          "label": "RunWorkflow"
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "type": "backend",
+      "label": "DispatchPipeline",
+      "sublabel": "capabilities · hooks",
+      "pos": [1060, 300],
+      "size": [156, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/dispatch_pipeline.rb",
+          "line": 26,
+          "end_line": 61,
+          "label": "dispatch"
+        }
+      ]
+    },
+    {
+      "id": "policy",
+      "type": "security",
+      "label": "PolicyGate",
+      "sublabel": "deny / approve",
+      "tag": "fail-closed",
+      "pos": [1280, 160],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/dispatch_pipeline.rb",
+          "line": 55,
+          "end_line": 59,
+          "label": "guard+policy"
+        },
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/policy_gate.rb",
+          "line": 1,
+          "end_line": 20,
+          "label": "PolicyGate"
+        }
+      ]
+    },
+    {
+      "id": "sandbox",
+      "type": "security",
+      "label": "Sandbox Resolver",
+      "sublabel": "microvm · container · process",
+      "tag": "Firecracker",
+      "pos": [1060, 460],
+      "size": [156, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/sandbox/resolver.rb",
+          "line": 20,
+          "end_line": 34,
+          "label": "for_profile"
+        },
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/sandbox/microvm_sandbox.rb",
+          "line": 12,
+          "end_line": 36,
+          "label": "MicrovmSandbox"
+        }
+      ]
+    },
+    {
+      "id": "memory",
+      "type": "database",
+      "label": "Memory store",
+      "sublabel": "Postgres FTS · Qdrant",
+      "pos": [800, 460],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-memory/lib/atlas/memory/infrastructure/sequel_memory_store.rb",
+          "line": 15,
+          "end_line": 38,
+          "label": "retain"
+        },
+        {
+          "path": "gems/atlas-memory/lib/atlas/memory/infrastructure/qdrant_memory_adapter.rb",
+          "line": 18,
+          "end_line": 34,
+          "label": "hybrid"
+        }
+      ]
+    },
+    {
+      "id": "llm",
+      "type": "cloud",
+      "label": "LLM provider",
+      "sublabel": "chat + tools",
+      "pos": [1280, 300],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb",
+          "line": 213,
+          "end_line": 218,
+          "label": "call_llm"
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Control plane",
+      "wraps": ["boot", "policy"],
+      "pad": 28
+    },
+    {
+      "kind": "region",
+      "label": "System One (reactive)",
+      "wraps": ["gateway", "runtime", "cron"],
+      "pad": 24
+    },
+    {
+      "kind": "region",
+      "label": "System Two (deliberative)",
+      "wraps": ["workflow"],
+      "pad": 28
+    },
+    {
+      "kind": "security-group",
+      "label": "Isolation continuum",
+      "wraps": ["sandbox"],
+      "pad": 28
+    }
+  ],
+  "connections": [
+    {
+      "id": "ops-boot",
+      "from": "operators",
+      "to": "boot",
+      "label": "surface entry",
+      "variant": "emphasis"
+    },
+    {
+      "id": "boot-gateway",
+      "from": "boot",
+      "to": "gateway",
+      "label": "wire gateway",
+      "variant": "emphasis"
+    },
+    {
+      "id": "boot-cron",
+      "from": "boot",
+      "to": "cron",
+      "label": "wire cron",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "left"
+    },
+    {
+      "id": "gateway-runtime",
+      "from": "gateway",
+      "to": "runtime",
+      "label": "session turn",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cron-workflow",
+      "from": "cron",
+      "to": "workflow",
+      "label": "due job",
+      "variant": "emphasis"
+    },
+    {
+      "id": "runtime-tools",
+      "from": "runtime",
+      "to": "tools",
+      "label": "tool rounds",
+      "variant": "emphasis"
+    },
+    {
+      "id": "workflow-tools",
+      "from": "workflow",
+      "to": "tools",
+      "label": "mission tools",
+      "variant": "dashed",
+      "fromSide": "right",
+      "toSide": "top",
+      "via": [[1000, 152], [1138, 152]]
+    },
+    {
+      "id": "tools-policy",
+      "from": "tools",
+      "to": "policy",
+      "label": "evaluate",
+      "variant": "security",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "tools-sandbox",
+      "from": "tools",
+      "to": "sandbox",
+      "label": "exec profile",
+      "variant": "security",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "runtime-memory",
+      "from": "runtime",
+      "to": "memory",
+      "label": "recall / retain",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "tools-llm",
+      "from": "tools",
+      "to": "llm",
+      "label": "LLM + tools",
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Composition root",
+      "items": [
+        "Atlas::Boot.for(surface:) wires tools, plugins, MCP, teams, and role overlays once per surface",
+        "Surfaces are cli, gateway, workflow, cron, mcp, admin — not ad-hoc wiring"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Dual execution planes",
+      "items": [
+        "System One: HandleMessage → RunTurn for low-latency chat and gateway threads",
+        "System Two: CronScheduler.tick → RunWorkflow for durable DAG missions"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Fail-closed control",
+      "items": [
+        "DispatchPipeline runs guardrails then PolicyGate before execute",
+        "Sandbox Resolver prefers Firecracker microvm; missing backend denies, never silent host"
+      ]
+    }
+  ]
+}

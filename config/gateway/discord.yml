@@ -5,4 +5,35 @@ gateway:
     allowed_users: [427931391989121024]
     pairing_enabled: true
     pairing_code: ATLAS-PAIR
+    # Open a Discord discussion thread on the user message and post the whole turn there.
+    # Disabled automatically for DMs and when the user already writes inside a thread.
+    reply_in_threads: true
     worker_script: gems/atlas-gateway/bin/discord_worker.rb
+    # Lightweight STT for Discord voice messages / audio file attachments.
+    # provider:
+    #   onnx        — local via onnxruntime-ruby (Wav2Vec2 CTC; needs ffmpeg)
+    #   openai      — Whisper API
+    #   whisper_cli — local whisper.cpp / openai-whisper CLI
+    stt:
+      enabled: true
+      provider: onnx
+      model: Xenova/wav2vec2-base-960h
+      onnx_file: ~/models/whisper_french_fp16.onnx
+      # language: fr   # note: default wav2vec2-base-960h is English-only
+      max_bytes: 25000000
+      max_attachments: 3
+      # api_key_env: OPENAI_API_KEY
+      # base_url: https://api.openai.com/v1
+      # cli_command: ["whisper-cli", "-m", "models/ggml-base.bin", "-f", "%{file}", "-nt"]
+    # Image → text via OpenAI-compatible chat vision (opt-in).
+    # provider: openai | openrouter
+    vision:
+      enabled: false
+      provider: openai
+      api_key_env: OPENAI_API_KEY
+      base_url: https://api.openai.com/v1
+      model: gpt-4o-mini
+      max_bytes: 10000000
+      max_attachments: 3
+      max_tokens: 500
+      # prompt: "Describe this image briefly for an AI assistant. Include any visible text (OCR)."

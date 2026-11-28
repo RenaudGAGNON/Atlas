@@ -60,7 +60,8 @@ module Atlas
       agent_registry = Atlas::Team::AgentRegistry.new(config_root: config_root)
       role_tools = Atlas::Supervisor::RoleToolRegistry.new(
         base_registry: registry,
-        team_registry: team_registry
+        team_registry: team_registry,
+        agent_registry: agent_registry
       )
 
       Result.new(

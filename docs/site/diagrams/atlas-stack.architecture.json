@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Atlas target stack",
+    "subtitle": "Surfaces → Boot/gems → data · LLM · isolation",
+    "output": "docs/site/public/archify/atlas-stack.html",
+    "visual_preset": "editorial",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:RenaudGAGNON/Atlas.git",
+      "revision": "3243ad878a95618904b5c01e075ddd98468553e5",
+      "link_mode": "local-only"
+    }
+  },
+  "components": [
+    {
+      "id": "cli",
+      "type": "frontend",
+      "label": "CLI",
+      "sublabel": "Thor",
+      "pos": [40, 80],
+      "size": [120, 56],
+      "sources": [{ "path": "gems/atlas-supervisor/lib/atlas/boot.rb", "line": 8, "end_line": 8, "label": "surfaces" }]
+    },
+    {
+      "id": "discord",
+      "type": "frontend",
+      "label": "Discord",
+      "sublabel": "gateway",
+      "pos": [40, 180],
+      "size": [120, 56],
+      "sources": [{ "path": "gems/atlas-gateway/lib/atlas/gateway/application/handle_message.rb", "line": 45, "end_line": 48, "label": "HandleMessage" }]
+    },
+    {
+      "id": "admin",
+      "type": "frontend",
+      "label": "Admin",
+      "sublabel": "Operator SPA",
+      "pos": [40, 280],
+      "size": [120, 56],
+      "sources": [{ "path": "gems/atlas-supervisor/lib/atlas/boot.rb", "line": 8, "end_line": 8, "label": "admin" }]
+    },
+    {
+      "id": "mcp",
+      "type": "cloud",
+      "label": "MCP",
+      "sublabel": "host / serve",
+      "pos": [40, 380],
+      "size": [120, 56],
+      "sources": [{ "path": "gems/atlas-supervisor/lib/atlas/boot.rb", "line": 56, "end_line": 56, "label": "attach_mcp" }]
+    },
+    {
+      "id": "boot",
+      "type": "backend",
+      "label": "Atlas::Boot",
+      "sublabel": "composition root",
+      "pos": [260, 220],
+      "size": [140, 64],
+      "sources": [{ "path": "gems/atlas-supervisor/lib/atlas/boot.rb", "line": 25, "end_line": 36, "label": "Boot.for" }]
+    },
+    {
+      "id": "gems",
+      "type": "backend",
+      "label": "24+ gems",
+      "sublabel": "path Gemfile",
+      "pos": [480, 220],
+      "size": [140, 64],
+      "sources": [{ "path": "gems/atlas-supervisor/lib/atlas/boot.rb", "line": 42, "end_line": 50, "label": "Core register" }]
+    },
+    {
+      "id": "packs",
+      "type": "backend",
+      "label": "tool packs",
+      "sublabel": "tools/packs",
+      "pos": [480, 80],
+      "size": [140, 56],
+      "sources": [{ "path": "gems/atlas-tools/lib/atlas/tools/dispatch_pipeline.rb", "line": 26, "end_line": 40, "label": "dispatch" }]
+    },
+    {
+      "id": "pg",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "FTS · runs",
+      "pos": [720, 80],
+      "size": [130, 56],
+      "sources": [{ "path": "gems/atlas-memory/lib/atlas/memory/infrastructure/sequel_memory_store.rb", "line": 15, "end_line": 38, "label": "Sequel" }]
+    },
+    {
+      "id": "qdrant",
+      "type": "database",
+      "label": "Qdrant",
+      "sublabel": "optional vectors",
+      "pos": [720, 180],
+      "size": [130, 56],
+      "sources": [{ "path": "gems/atlas-memory/lib/atlas/memory/infrastructure/qdrant_memory_adapter.rb", "line": 8, "end_line": 15, "label": "Qdrant" }]
+    },
+    {
+      "id": "llm",
+      "type": "cloud",
+      "label": "LLM plane",
+      "sublabel": "OpenRouter · local",
+      "pos": [720, 300],
+      "size": [130, 56],
+      "sources": [{ "path": "gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb", "line": 213, "end_line": 218, "label": "call_llm" }]
+    },
+    {
+      "id": "fc",
+      "type": "security",
+      "label": "Firecracker",
+      "sublabel": "microvm",
+      "pos": [720, 420],
+      "size": [130, 56],
+      "sources": [{ "path": "gems/atlas-tools/lib/atlas/tools/sandbox/microvm_sandbox.rb", "line": 12, "end_line": 36, "label": "MicrovmSandbox" }]
+    }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Surfaces", "wraps": ["cli", "discord", "admin", "mcp"], "pad": 20 },
+    { "kind": "region", "label": "Application", "wraps": ["boot", "gems", "packs"], "pad": 24 },
+    { "kind": "region", "label": "Planes", "wraps": ["pg", "qdrant", "llm", "fc"], "pad": 20 }
+  ],
+  "connections": [
+    { "id": "cli-boot", "from": "cli", "to": "boot", "variant": "emphasis" },
+    { "id": "discord-boot", "from": "discord", "to": "boot", "variant": "emphasis" },
+    { "id": "admin-boot", "from": "admin", "to": "boot", "variant": "dashed" },
+    { "id": "mcp-boot", "from": "mcp", "to": "boot", "variant": "dashed" },
+    { "id": "boot-gems", "from": "boot", "to": "gems", "label": "wire", "variant": "emphasis" },
+    { "id": "packs-gems", "from": "packs", "to": "gems", "label": "register", "variant": "dashed", "fromSide": "bottom", "toSide": "top" },
+    { "id": "gems-pg", "from": "gems", "to": "pg", "label": "SQL", "variant": "dashed", "fromSide": "top", "toSide": "left" },
+    { "id": "gems-qdrant", "from": "gems", "to": "qdrant", "variant": "dashed" },
+    { "id": "gems-llm", "from": "gems", "to": "llm", "variant": "emphasis" },
+    { "id": "gems-fc", "from": "gems", "to": "fc", "label": "untrusted", "variant": "security", "fromSide": "bottom", "toSide": "left" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Local-first",
+      "items": [
+        "Ruby hexagonal gems behind one Boot composition root",
+        "No mandatory Docker daemon — Firecracker for strong isolation"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Optional data plane",
+      "items": [
+        "Postgres/SQLite authoritative; Qdrant optional hybrid recall",
+        "LLM via OpenRouter/local with MockProvider for CI"
+      ]
+    }
+  ]
+}

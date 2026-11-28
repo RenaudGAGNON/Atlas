@@ -1,0 +1,76 @@
+---
+title: CLI & Admin
+description: atlas-cli Thor, Operator API, SPA admin, chat web
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+> Deux surfaces ops : CLI locale (`atlas …`) et Admin (`atlas-admin`) — même Boot, intents différents.
+
+**Generated:** 2026-10-13 02:54:35 +0200
+
+## Takeaway
+
+La CLI sert l’automatisation et le debug (chat REPL, cron fire, memory prune, agent show). Admin expose l’**Operator API** (`/v1`) + SPA + chat web. Les deux passent par `Atlas::Boot` : pas de second chemin tools.
+
+## Rôle
+
+CLI (`atlas-cli`, Thor) et Admin (`atlas-admin`, Puma + SPA) sont les **surfaces ops**. Elles permettent de piloter, inspecter et configurer l’Agent OS avec le **même composition root** que Discord ou le cron — intents Boot `:cli` et `:admin`.
+
+## Fonctionnement
+
+| Surface | Mécanisme | Exemples |
+|---------|-----------|----------|
+| CLI | Commandes Thor → use cases | `atlas chat`, `cron`, `memory`, `agent show`, `doctor`, `tool doctor` |
+| Admin | Operator API REST `/v1` + SPA | Config policy/guardrails, trajectory, graph viz, WebChannel chat |
+
+Les deux :
+
+1. Appellent `Atlas::Boot.for(surface:)`
+2. Réutilisent registries, hooks, guardrails, PolicyGate
+3. Exposent des intents privilégiés (édition config, fire cron) — **à protéger** (Admin derrière reverse-proxy auth)
+
+La surface `:cli` trusted peut autoriser des presets isolation plus larges (`process`) utiles au dév local ; ne pas projeter ce trust sur Admin exposé réseau.
+
+## Apport au système
+
+- **Pas de bypass** : scripts ops et UI ne contournent pas la policy
+- **Observabilité** : doctor, memory stats, agent show, trajectory — même vérité que la prod
+- **Config live** : éditer policy/guardrails via API sans redeploy code
+- **Parity chat** : WebChannel Admin = même RunTurn que Discord
+
+## Problème / solution
+
+Sans surface ops commune, chaque script bypass la policy. Avec Boot partagé :
+
+- `atlas chat` et le chat Admin voient les mêmes guardrails ;
+- `atlas cron` et les jobs UI manipulent le même store ;
+- la config policy/guardrails est éditable via API sans redeploy code.
+
+La surface `:cli` trusted peut autoriser des presets plus larges (process) — **ne pas** exposer Admin sans auth réseau.
+
+## Architecture
+
+<ArchifyEmbed
+  src="/archify/atlas-surfaces.html"
+  title="CLI, Admin, MCP & plugins"
+  caption="CLI / Admin → Boot → plugins · MCP · packs → ToolRegistry → DispatchPipeline"
+  height={600}
+/>
+
+## Entrées utiles
+
+| Surface | Exemples |
+|---------|----------|
+| CLI | `atlas chat`, `atlas cron`, `atlas memory`, `atlas agent show`, `atlas doctor` |
+| Admin | `/v1/config/{policy,guardrails,…}`, trajectory, graph viz, WebChannel |
+
+<Callout type="warn">
+  Admin = surface privilégiée. Derrière reverse-proxy authentifié en prod.
+</Callout>
+
+## Sources
+
+- `gems/atlas-cli` · `gems/atlas-admin`
+- `docs/operator-api.md`
+- `docs/epics/EPIC-06-cli.md` · `EPIC-19-admin-graphviz.md`

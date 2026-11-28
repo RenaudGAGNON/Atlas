@@ -10,6 +10,9 @@ toolset:
   - grep
   - memory
   - echo
+  - text.normalize
+  - text.extract_urls
+  - text.slugify
 forbidden:
   - shell
   - write_file

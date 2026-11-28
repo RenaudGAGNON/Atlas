@@ -16,6 +16,7 @@ module Atlas
         memory.promote_failure
         tool.promote
         plugin.enable
+        skill.promote
       ].freeze
 
       def initialize(store:, config_root: Dir.pwd, failure_pipeline: nil, staging_store: nil)
@@ -63,6 +64,7 @@ module Atlas
         when "memory.promote_failure" then promote_failure(proposal[:payload])
         when "tool.promote" then promote_tool(proposal[:payload])
         when "plugin.enable" then promote_plugin(proposal[:payload])
+        when "skill.promote" then promote_skill(proposal[:payload])
         else
           raise Atlas::Types::ValidationError, "unsupported kind"
         end
@@ -138,6 +140,19 @@ module Atlas
         validation = payload[:validation] || payload[:staging_validation] || payload["validation"]
         unless validation.is_a?(Hash) && (validation[:accepted] == true || validation["accepted"] == true)
           raise Atlas::Types::ValidationError, "plugin.enable requires accepted validation"
+        end
+
+        @staging_store.promote!(item)
+      end
+
+      def promote_skill(payload)
+        staging_id = payload[:staging_id] || payload["staging_id"]
+        item = @staging_store.find(staging_id)
+        raise Atlas::Types::ValidationError, "staging item not found" unless item
+
+        validation = payload[:validation] || payload[:staging_validation] || payload["validation"]
+        unless validation.is_a?(Hash) && (validation[:accepted] == true || validation["accepted"] == true)
+          raise Atlas::Types::ValidationError, "skill.promote requires accepted validation"
         end
 
         @staging_store.promote!(item)

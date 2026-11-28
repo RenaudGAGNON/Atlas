@@ -1,13 +1,13 @@
 # EPIC-48 — Mémoire efficace : TTL, decay & recall multi-scope
 
-**Statut** : Backlog P3
+**Statut** : Done P3 — 2026-09-17
 
 | Attribut | Valeur |
 |----------|--------|
 | **Phase** | P3 |
 | **Durée estimée** | 1,5 semaine |
 | **Dépend de** | [EPIC-02](EPIC-02-memory-p0.md), [EPIC-08](EPIC-08-memory-p1.md), [EPIC-23](EPIC-23-qdrant-http.md), [EPIC-47](EPIC-47-agents.md) |
-| **Bloque** | EPIC-49 (knowledge graph / evaluator — optionnel) |
+| **Bloque** | [EPIC-56](EPIC-56-memory-provenance-wiki.md) |
 | **Gem** | `atlas-memory`, `atlas-supervisor`, `atlas-cli`, `atlas-context` |
 
 ## Objectif
@@ -174,15 +174,15 @@ Span optionnel : `memory.prune`, `memory.reflect` (EPIC-38).
 
 ## Definition of Done
 
-- [ ] Migration PG + specs SQLite CI
-- [ ] Recall exclut `forgotten` ; access tracking actif
-- [ ] `RetentionJob` + `--dry-run` ; TTL 180 j appliqué sur cold fixtures
-- [ ] Protégées (procedure, pin, failure) jamais expirées — spec dédiée
-- [ ] `ReflectJob` câblé post-workflow
-- [ ] Multi-scope recall supervisor (agent + project + global)
-- [ ] `atlas memory stats|prune`
+- [x] Migration PG + specs SQLite CI
+- [x] Recall exclut `forgotten` ; access tracking actif
+- [x] `RetentionJob` + `--dry-run` ; TTL 180 j appliqué sur cold fixtures
+- [x] Protégées (procedure, pin, failure) jamais expirées — spec dédiée
+- [x] `ReflectJob` câblé post-workflow
+- [x] Multi-scope recall supervisor (agent + project + global)
+- [x] `atlas memory stats|prune`
 - [ ] Bench `memory_persist_recall` : rapport inclut tokens recall + success
-- [ ] Doc opérateur : section retention dans [docs/tools.md](../tools.md) ou `docs/memory-retention.md`
+- [x] Doc opérateur : [docs/memory-retention.md](../memory-retention.md)
 
 ## Hors scope (cet epic)
 

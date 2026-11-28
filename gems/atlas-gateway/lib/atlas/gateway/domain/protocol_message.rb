@@ -3,8 +3,8 @@
 module Atlas
   module Gateway
     class ProtocolMessage
-      INBOUND_TYPES = %w[ready message_received slash_command worker_error worker_exit mission_notify].freeze
-      OUTBOUND_TYPES = %w[send_message edit_message reply shutdown ping].freeze
+      INBOUND_TYPES = %w[ready message_received slash_command worker_error worker_exit mission_notify thread_created thread_error].freeze
+      OUTBOUND_TYPES = %w[send_message edit_message reply shutdown ping start_thread].freeze
 
       attr_reader :type, :payload
 

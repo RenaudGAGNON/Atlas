@@ -1,0 +1,26 @@
+workflow:
+  id: text_pipeline
+  team: dev
+  inputs:
+    text: string
+  steps:
+    - id: normalize
+      type: tool
+      handler: text.normalize
+      outputs:
+        section: text
+        key: value
+    - id: urls
+      type: tool
+      depends_on: [normalize]
+      handler: text.extract_urls
+      outputs:
+        section: artifacts
+        key: urls
+    - id: slug
+      type: tool
+      depends_on: [normalize]
+      handler: text.slugify
+      outputs:
+        section: artifacts
+        key: slug

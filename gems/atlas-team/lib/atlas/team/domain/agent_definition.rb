@@ -20,7 +20,8 @@ module Atlas
       end
 
       attr_reader :id, :name, :role, :team, :soul_path, :memory_scope, :bindings, :enabled, :description, :model,
-                  :trust, :isolation, :permission_preset, :network_profile, :credential_scopes
+                  :trust, :isolation, :permission_preset, :network_profile, :credential_scopes, :memory,
+                  :tools_allow, :tools_deny
 
       def initialize(
         id:,
@@ -37,7 +38,10 @@ module Atlas
         isolation: nil,
         permission_preset: nil,
         network_profile: nil,
-        credential_scopes: nil
+        credential_scopes: nil,
+        memory: nil,
+        tools_allow: nil,
+        tools_deny: nil
       )
         @id = id.to_s
         @name = (name || @id).to_s
@@ -54,6 +58,14 @@ module Atlas
         @permission_preset = permission_preset&.to_s
         @network_profile = network_profile&.to_s
         @credential_scopes = Array(credential_scopes).map(&:to_s)
+        @memory = normalize_memory(memory)
+        allow, deny = normalize_tools(tools_allow, tools_deny)
+        @tools_allow = allow
+        @tools_deny = deny
+      end
+
+      def cross_conversation?
+        @memory["cross_conversation"] == true
       end
 
       def bound_to?(surface:, channel_id:)
@@ -82,14 +94,43 @@ module Atlas
           "isolation" => isolation,
           "permission_preset" => permission_preset,
           "network_profile" => network_profile,
-          "credential_scopes" => credential_scopes
+          "credential_scopes" => credential_scopes,
+          "memory" => memory,
+          "tools" => tools_hash
         }.compact.then do |h|
           h.delete("credential_scopes") if credential_scopes.empty?
+          h.delete("memory") if memory.empty? || memory == { "cross_conversation" => false }
+          h.delete("tools") if tools_hash.empty?
           %w[trust isolation permission_preset network_profile].each do |k|
             h.delete(k) if h[k].nil? || h[k].to_s.empty?
           end
           h
         end
+      end
+
+      private
+
+      def tools_hash
+        out = {}
+        out["allow"] = tools_allow if tools_allow.any?
+        out["deny"] = tools_deny if tools_deny.any?
+        out
+      end
+
+      def normalize_tools(allow_raw, deny_raw)
+        # Accept either explicit arrays or tools: { allow:, deny: } via caller.
+        if allow_raw.is_a?(Hash)
+          h = allow_raw.transform_keys(&:to_s)
+          return [Array(h["allow"]).map(&:to_s), Array(h["deny"]).map(&:to_s)]
+        end
+        [Array(allow_raw).map(&:to_s), Array(deny_raw).map(&:to_s)]
+      end
+
+      def normalize_memory(raw)
+        hash = raw.is_a?(Hash) ? raw.transform_keys(&:to_s) : {}
+        {
+          "cross_conversation" => hash["cross_conversation"] == true
+        }
       end
     end
   end

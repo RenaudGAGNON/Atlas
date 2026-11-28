@@ -4,7 +4,7 @@ require "spec_helper"
 
 RSpec.describe Atlas::Supervisor::MemoryContextWiring do
   it "resolves the summarize router rule" do
-    expect(described_class.summarize_model).to eq("openai/gpt-4o-mini")
+    expect(described_class.summarize_model).to eq("coder")
   end
 
   it "does not wire an LLM summarizer without a key" do

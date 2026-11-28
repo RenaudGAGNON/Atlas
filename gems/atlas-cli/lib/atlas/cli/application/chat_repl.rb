@@ -21,6 +21,7 @@ module Atlas
         @tool_registry = tool_registry
         @renderer = renderer
         @model = model
+        @model_pinned = false
         @session_id = SecureRandom.uuid
         @memory_store = memory_store
         @interrupt_registry = interrupt_registry
@@ -64,12 +65,14 @@ module Atlas
             delegation_bus: @delegation_bus
           )
         ) do
+          turn_model = resolve_turn_model(stripped)
           result = @run_turn.call(
             session_id: @session_id,
             user_message: stripped,
             tools: @tool_registry.llm_tools,
             system_role: @role || "developer",
-            team: @team_id
+            team: @team_id,
+            model: turn_model
           )
 
           if result.success?
@@ -82,6 +85,25 @@ module Atlas
       end
 
       private
+
+      def resolve_turn_model(message)
+        return @model if @model_pinned
+
+        router = begin
+          require "atlas/router"
+          Atlas::Router::DecisionFactory.build_resolve_model(config_root: Dir.pwd)
+        rescue StandardError
+          nil
+        end
+        return @model unless router
+
+        task = { objective: message.to_s }
+        # Omit task_role so the decision classifier can pick role/type when useful.
+        result = router.call(task: task)
+        result.success? ? result.value!.model : @model
+      rescue StandardError
+        @model
+      end
 
       def handle_slash(command)
         parts = command.split(/\s+/, 2)
@@ -96,12 +118,17 @@ module Atlas
           puts "New session: #{@session_id}"
         when "/model"
           require "atlas/router"
-          config_path = File.expand_path("../../../../../../config/router.yml", __dir__)
-          router = Atlas::Router::ResolveModel.new(config_path: config_path)
-          spec = router.call(task: { task_role: "developer" })
-          resolved = spec.success? ? spec.value!.model : @model
-          @model = arg || resolved
-          puts "Model: #{@model}"
+          if arg.to_s.strip.empty?
+            router = Atlas::Router::DecisionFactory.build_resolve_model(config_root: Dir.pwd) ||
+                     Atlas::Router::ResolveModel.new
+            spec = router.call(task: { task_role: "developer" })
+            @model = spec.success? ? spec.value!.model : @model
+            @model_pinned = false
+          else
+            @model = arg
+            @model_pinned = true
+          end
+          puts "Model: #{@model}#{@model_pinned ? ' (pinned)' : ''}"
         when "/stop"
           interrupt_active_turn
         when "/usage"

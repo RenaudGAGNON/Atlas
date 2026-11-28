@@ -1,0 +1,108 @@
+---
+title: Runtime — RunTurn FSM
+description: Boucle LLM, tool rounds, transitions d’état, providers
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+> `RunTurn` = cœur System One : assembler le contexte, appeler le LLM, exécuter les tools, répéter jusqu’à réponse ou budget.
+
+**Generated:** 2026-10-13 02:54:35 +0200
+
+## Takeaway
+
+Le runtime Atlas est une **machine à états explicite**, pas un `while True` autour d’un SDK chat. Chaque tour de conversation traverse des états nommés (`idle` → `assembling` → `calling_llm` → `parsing` → `executing_tools` → `persisting`), ce qui rend interruptible, rejouable et observable (spans / session log).
+
+## Rôle
+
+`RunTurn` est le **cœur cognitif System One** : un tour = une intention utilisateur (ou step `agent` System Two) transformée en réponse, éventuellement via plusieurs rounds tools. Il orchestre contexte, LLM, tools et persistence **sans** connaître Discord, Firecracker ou le YAML workflow.
+
+Gem : `atlas-runtime`. Consommateurs : gateway, CLI chat, Admin web, steps `agent` de `RunWorkflow`.
+
+## Fonctionnement
+
+`RunTurn#call` enchaîne :
+
+1. **Append** du message user + entrée FSM `begin_turn` → `assembling`
+2. **Assemblage** — packing (`atlas-context`), skills on-demand, system/soul, mémoire déjà recallée par le supervisor
+3. **Appel LLM** — provider factory, streaming `on_delta`, hooks `pre_llm_call` / privacy
+4. **Parsing** — soit `response_ready` → persist → idle ; soit `tool_calls_parsed`
+5. **Tool round** — chaque call passe par `DispatchPipeline` (jamais d’exec inline) ; résultats appendés ; retour `calling_llm`
+6. **Budget** — `max_tool_rounds` (ENV / `config/tools.yml`) ; interrupt → `interrupted` → idle
+7. **Persist** — session log / spans pour replay et ops
+
+Le runtime parle aux **ports** (LLM, memory, tools registry) — les adapters restent interchangeables.
+
+## Apport au système
+
+- **Contrôle** : états nommés → `/stop`, budgets, tracing (EPIC-38/45) sans greffer un debugger ad hoc
+- **Sécurité** : point unique d’appel tools → impossible de « oublier » le pipeline sur une surface
+- **Réutilisation** : System Two emprunte la même boucle pour les steps agent → comportement tools identique chat / mission
+- **Isolation cognitive** : pas de couplage canal → on peut changer Discord pour Telegram sans toucher la FSM
+
+## Problème
+
+Les boucles agent naïves :
+
+- n’ont pas de plafond de tool rounds clair ;
+- mélangent streaming, tools et persistence ;
+- exécutent les tools « inline » sans control plane ;
+- plantent sans état compréhensible pour l’opérateur.
+
+## Solution
+
+`RunTurn#call` orchestre :
+
+1. Append user message + assemblage contexte (packing / skills / system role)
+2. Appel LLM (provider factory, streaming `on_delta`)
+3. Si `tool_calls` → `execute_tool_round` **via DispatchPipeline** → append results → reboucle
+4. Sinon → réponse prête → persist → retour idle
+5. Cap `max_tool_rounds` (ENV / `config/tools.yml`) ; interrupt → état `interrupted`
+
+Le runtime **ne connaît pas** Firecracker ni Discord : il parle au registry tools et aux ports LLM / mémoire.
+
+## Lifecycle
+
+<ArchifyEmbed
+  src="/archify/atlas-runtime.html"
+  title="RunTurn StateMachine"
+  caption="États et transitions alignés sur gems/atlas-runtime/.../state_machine.rb"
+  height={640}
+/>
+
+États réels (`StateMachine::TRANSITIONS`) :
+
+| État | Entrées typiques | Sorties |
+|------|------------------|---------|
+| `idle` | `begin_turn` | `assembling` |
+| `assembling` | `context_assembled` | `calling_llm` |
+| `calling_llm` | `stream_complete` / `interrupted` | `parsing` / `idle` |
+| `parsing` | `tool_calls_parsed` / `response_ready` | `executing_tools` / `persisting` |
+| `executing_tools` | `tools_executed` / `tools_failed` | `calling_llm` / `persisting` |
+| `persisting` | `turn_persisted` | `idle` |
+
+## Contrats
+
+- **Tools** : uniquement [DispatchPipeline](/docs/technique/control/tools-pipeline)
+- **Contexte** : [Context & Router](/docs/technique/cognition/context-router) borne le budget tokens
+- **Mémoire** : recall avant / retain après — [Memory Fabric](/docs/technique/cognition/memory-fabric)
+- **Observabilité** : session log + spans (EPIC-38 / 45)
+
+<Callout type="info">
+  System Two (workflows) *emprunte* RunTurn pour les steps `agent`, mais la topologie durable reste dans mission/workflow — voir [System One](/docs/technique/orchestration/system-one).
+</Callout>
+
+## Gems voisines
+
+| Gem | Lien |
+|-----|------|
+| `atlas-runtime` | RunTurn, providers, tracing |
+| `atlas-context` | Budget / packing / skills |
+| `atlas-router` | Choix modèle |
+| `atlas-response` | DSL réponse outils |
+
+## Sources
+
+- `gems/atlas-runtime/lib/atlas/runtime/domain/state_machine.rb`
+- `gems/atlas-runtime/lib/atlas/runtime/application/run_turn.rb`
+- `docs/epics/EPIC-01-runtime.md` · `EPIC-44-multi-tool-round.md` · `EPIC-38-tracing.md`

@@ -56,6 +56,15 @@ module Atlas
         Array(payload["result"] || payload[:result])
       end
 
+      def delete_points(collection:, ids:)
+        uri = URI.parse("#{collection_uri(collection)}/points/delete?wait=true")
+        body = { points: Array(ids).map(&:to_s) }
+        response = request(uri, Net::HTTP::Post, body)
+        raise Error, "delete failed: #{response.code}" unless response.is_a?(Net::HTTPSuccess)
+
+        parse_json(response)
+      end
+
       private
 
       def collection_uri(name)

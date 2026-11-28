@@ -1,0 +1,140 @@
+---
+title: Isolation & sandbox
+description: Continuum process → container → Firecracker microvm — PolicyGate, broker, egress
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+> PolicyGate décide l’autorité. Le sandbox borne le blast radius. Le broker porte les secrets. Aucun des trois ne remplace les autres.
+
+**Generated:** 2026-10-13 02:54:35 +0200
+
+## Takeaway
+
+L’isolation Atlas est un **continuum déterministe**, pas un booléen « dockerisé ou pas ». Un `SecurityProfile` (trust × isolation × permission_preset × network_profile × credential_scopes) est résolu au boot de session / spawn subagent ; `Sandbox::Resolver` choisit le backend. **Firecracker (`microvm`)** est le palier fort pour `untrusted` ; kern n’accélère que le palier `container`.
+
+Pipeline amont : [Tools pipeline](/docs/technique/control/tools-pipeline) · secrets : [Credentials](/docs/technique/control/credentials).
+
+## Rôle
+
+Le plan d’isolation est l’**execution plane** : une fois PolicyGate en `allow`, le sandbox décide *où* le code tourne et *ce qu’il peut toucher* (FS, réseau, host Atlas). `Sandbox::Resolver` + backends (`ProcessSandbox`, `ContainerSandbox` / kern, `MicrovmSandbox`) matérialisent le `SecurityProfile` de l’agent (ou du subagent).
+
+Il ne décide pas l’autorité métier (c’est PolicyGate) ni ne porte les secrets (c’est le broker). Il **borne le blast radius** si l’allow est trop large ou si le guest est compromis.
+
+## Fonctionnement
+
+1. Au boot session / spawn subagent, résolution déterministe :
+
+```text
+effective = max_restrictive(
+  agent.* | role.default_* | surface.default,
+  derived_from(trust, credential_scopes, tool_caps, subagent_depth)
+)
+```
+
+2. `Sandbox::Resolver` mappe `isolation` → backend concret.
+3. À l’exec tool (`shell`, `sandbox.run_script`, packs hostiles) : le runner lance dans ce backend, avec workspace monté / namespacé et egress selon `network_profile`.
+4. Si le backend exigé est absent (ex. Firecracker manquant pour `microvm`) → **deny**, jamais de fallback host silencieux.
+5. Subagents : `max_restrictive(parent, child)` — un enfant ne redescend pas en `process` si le parent est ≥ `container`.
+
+## Apport au système
+
+- **Confiance graduée** : architect/rex en `process` (léger) ; developer en `container` ; hacker/MCP untrusted en `microvm`.
+- **Séparation control / execution** : un bug « allow » reste enfermé dans une microVM sans `docker.sock` ni host Atlas.
+- **Ops honnête** : `atlas doctor` / `atlas tool doctor` exposent kern et Firecracker — pas de « ça marche en local donc c’est safe en prod ».
+- **Alignement packs** : un tool pack sensible peut forcer `microvm` (cible `pack.yml`) sans changer le prompt de l’agent.
+
+## Problème
+
+Les agents qui « sandboxent » souvent :
+
+- utilisent un container partagé multi-tenant faible ;
+- tombent en host shell si le runtime manque ;
+- confondent *allow policy* et *isolation réelle* ;
+- montent des secrets et `docker.sock` dans le guest.
+
+Atlas refuse ces raccourcis.
+
+## Solution : trois rôles distincts
+
+| Rôle | Composant | Décide |
+|------|-----------|--------|
+| Autorité | PolicyGate (+ guardrails) | *Peut-on* tenter l’action ? |
+| Blast radius | SandboxRunner (process/container/microvm) | *Où* tourne le code ? |
+| Secrets | CredentialBroker | *Comment* obtenir un credential sans l’exposer au guest ? |
+
+Un allow PolicyGate + microvm indisponible = **deny**, pas « on lance sur le host en attendant ».
+
+## Architecture
+
+<ArchifyEmbed
+  src="/archify/atlas-isolation.html"
+  title="Atlas Isolation Continuum"
+  caption="Control plane → Resolver → process / container / microvm + broker + egress"
+  height={680}
+/>
+
+## Continuum
+
+De gauche à droite : isolation croissante, overhead croissant, confiance décroissante.
+
+| Isolation | Backend | Quand |
+|-----------|---------|--------|
+| `process` | ProcessSandbox (bwrap / policy host) | Agents trusted, lecture, rex, reviewer |
+| `container` | KernSandbox → ContainerSandbox | Developer « normal », workspace-write |
+| `microvm` | MicrovmSandbox (Firecracker) | hacker, adversary, MCP untrusted, packs hostiles |
+
+### Pourquoi Firecracker plutôt que kern pour untrusted ?
+
+kern (getkern.dev) accélère des containers rootless — utile pour le palier `container`, **pas** une frontière multi-tenant hostile. Firecracker donne une vraie microVM (EPIC-54) : pas de docker.sock, host Atlas hors guest, fail-closed si le runtime manque. Documenté EPIC-65 : kern optionnel, Firecracker préféré pour le fort.
+
+## Résolution du profil
+
+```text
+effective = max_restrictive(
+  agent.* | role.default_* | surface.default,
+  derived_from(trust, credential_scopes, tool_caps, subagent_depth)
+)
+```
+
+Invariants non négociables :
+
+1. `untrusted` ne reste pas en `process` → bump `microvm`
+2. Subagent : `max_restrictive(parent, child)` ; depth>0 ne redescend pas en process si parent ≥ container
+3. Workspace isolé (mount/ns) — allowlist path seule insuffisante (TOCTOU/symlinks)
+4. Host Atlas (`gems/`, `config/`, DB) hors guest sauf via broker
+5. `danger-full-access` + `process` interdit hors CLI trusted → force container min
+
+## Tool packs & shell
+
+`sandbox.run_script` et `shell` héritent de l’isolation de l’agent :
+
+| Agent | Effet |
+|-------|-------|
+| `hacker` (`microvm`) | Exec dans Firecracker |
+| `developer` (`container`) | kern si installé, sinon OCI |
+| `architect` (`process`) | process sandbox / deny shell selon toolset |
+
+```bash
+bin/install-firecracker
+atlas doctor          # firecracker + kern
+atlas tool doctor
+```
+
+<Callout type="warn">
+  kern n’est pas multi-tenant hostile. Pour untrusted → Firecracker.
+</Callout>
+
+## Cible restante (EPIC-54)
+
+- Warm pool Firecracker (~100 ms tool-calls)
+- Tap networking guest
+- Jailer activé par défaut en prod
+- `pack.yml` → force `isolation: microvm` pour packs sensibles
+
+## Sources
+
+- `docs/architecture/isolation-continuum.md`
+- `docs/epics/EPIC-49` … `EPIC-55` · `EPIC-65`
+- `docs/tools-packs.md`
+- `gems/atlas-tools/lib/atlas/tools/sandbox/`

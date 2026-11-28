@@ -14,5 +14,6 @@ toolset:
   - memory
   - todo
   - skill
+  - sandbox.run_script
 forbidden: []
 system_prompt_template: agents/hacker.md

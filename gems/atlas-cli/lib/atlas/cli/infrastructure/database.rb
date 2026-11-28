@@ -3,6 +3,7 @@
 require "sequel"
 require "socket"
 require "uri"
+require "fileutils"
 require "atlas/mission"
 require "atlas/swarm"
 
@@ -51,11 +52,60 @@ module Atlas
           check_postgres,
           check_redis,
           check_qdrant,
-          check_firecracker
+          check_firecracker,
+          check_kern,
+          check_desktop
         ]
         checks << check_neo4j if neo4j_configured?
         checks
       end
+
+      # EPIC-63 — bounded repairs (dry-run by default).
+      def repair(dry_run: true)
+        plan = []
+        checks = run
+        checks.each do |check|
+          next unless %i[warn fail].include?(check.status)
+
+          plan << repair_action_for(check)
+        end
+        plan.compact!
+
+        applied = []
+        unless dry_run
+          plan.each do |action|
+            applied << apply_repair(action)
+          end
+        end
+
+        { dry_run: dry_run, plan: plan, applied: applied }
+      end
+
+      def repair_action_for(check)
+        case check.name.to_s
+        when "stubs"
+          { id: "enable_auto_approve_hint", check: check.name, action: "set ATLAS_AUTO_APPROVE=1 for solo", destructive: false }
+        when "postgres"
+          { id: "start_postgres_hint", check: check.name, action: "docker compose up -d", destructive: false }
+        when "redis"
+          { id: "start_redis_hint", check: check.name, action: "docker compose up -d", destructive: false }
+        when "firecracker"
+          { id: "install_firecracker_hint", check: check.name, action: "bin/install-firecracker", destructive: false }
+        else
+          { id: "noop_#{check.name}", check: check.name, action: check.message, destructive: false }
+        end
+      end
+
+      def apply_repair(action)
+        # Only non-destructive config snapshots for now
+        backup_dir = File.join(ENV.fetch("ATLAS_HOME", File.expand_path("~/.atlas")), "backups")
+        FileUtils.mkdir_p(backup_dir)
+        stamp = Time.now.utc.strftime("%Y%m%d%H%M%S")
+        note = File.join(backup_dir, "doctor-#{stamp}.txt")
+        File.write(note, "#{action[:id]}: #{action[:action]}\n")
+        action.merge(backup: note, status: "noted")
+      end
+      module_function :repair, :repair_action_for, :apply_repair
 
       def check_llm_provider
         if Atlas::Runtime::ProviderFactory.llm_configured?
@@ -163,6 +213,40 @@ module Atlas
         end
       rescue StandardError => e
         Check.new(name: "firecracker", status: :warn, message: e.message)
+      end
+
+      def check_kern
+        require "atlas/tools"
+        kern = Atlas::Tools::Sandbox::KernSandbox.new
+        if kern.available?
+          Check.new(name: "kern", status: :ok, message: "kern available (preferred container sandbox)")
+        else
+          Check.new(
+            name: "kern",
+            status: :warn,
+            message: "kern missing — install: curl -fsSL https://raw.githubusercontent.com/getkern/kern/main/install.sh | sh"
+          )
+        end
+      rescue StandardError => e
+        Check.new(name: "kern", status: :warn, message: e.message)
+      end
+
+      def check_desktop
+        require "atlas/tools"
+        driver = Atlas::Tools::Desktop.resolve
+        if driver.available?
+          caps = driver.respond_to?(:capabilities) ? driver.capabilities.join(",") : "ok"
+          backend = driver.respond_to?(:backend) ? driver.backend : driver.class.name
+          Check.new(name: "desktop", status: :ok, message: "Computer Use #{backend} (#{caps})")
+        else
+          Check.new(
+            name: "desktop",
+            status: :skip,
+            message: "Computer Use unavailable (set DISPLAY + import/xdotool, or ATLAS_DESKTOP_DRIVER=x11)"
+          )
+        end
+      rescue StandardError => e
+        Check.new(name: "desktop", status: :skip, message: e.message)
       end
 
       def check_neo4j

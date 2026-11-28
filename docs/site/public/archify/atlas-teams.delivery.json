@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "28f35b1c-925e-4f08-80e3-44cc71048b9c",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/renaud/dev/Atlas/docs/site/diagrams/atlas-teams.architecture.json",
+  "output": "/home/renaud/dev/Atlas/docs/site/public/archify/atlas-teams.html",
+  "specification": {
+    "sha256": "390611d19e427bdb6ff8dc45cee0aa95e30c3000b06d46ee1c6344e7ce91adcf",
+    "bytes": 5073
+  },
+  "artifact": {
+    "sha256": "ec43a1b984745791a6fcb63235df23172b8e171b8df98e2bd4aa355dd7c61736",
+    "bytes": 758800
+  }
+}

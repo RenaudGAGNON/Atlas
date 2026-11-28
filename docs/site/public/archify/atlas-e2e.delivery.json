@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "ac38640f-718f-442d-b78d-39928c47d95a",
+  "status": "current",
+  "command": "deliver",
+  "type": "sequence",
+  "input": "/home/renaud/dev/Atlas/docs/site/diagrams/atlas-e2e.sequence.json",
+  "output": "/home/renaud/dev/Atlas/docs/site/public/archify/atlas-e2e.html",
+  "specification": {
+    "sha256": "19e70f6bde9c5d26cea8868bba63164629d902ff155cb9234b70667165998eac",
+    "bytes": 5385
+  },
+  "artifact": {
+    "sha256": "1c3c0c654dbee5dc57c2435c83cd3650d4a6c840c94154eca0c6307f3b29fe9c",
+    "bytes": 758457
+  }
+}

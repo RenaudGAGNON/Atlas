@@ -1,0 +1,178 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Teams, Agents & Role tools",
+    "subtitle": "Boot loads registries · AgentDefinition carries SecurityProfile",
+    "output": "docs/site/public/archify/atlas-teams.html",
+    "visual_preset": "editorial",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:RenaudGAGNON/Atlas.git",
+      "revision": "3243ad878a95618904b5c01e075ddd98468553e5",
+      "link_mode": "local-only"
+    }
+  },
+  "components": [
+    {
+      "id": "boot",
+      "type": "backend",
+      "label": "Atlas::Boot",
+      "sublabel": "for(surface:)",
+      "pos": [40, 220],
+      "size": [140, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/boot.rb",
+          "line": 58,
+          "end_line": 64,
+          "label": "registries"
+        }
+      ]
+    },
+    {
+      "id": "teams",
+      "type": "backend",
+      "label": "TeamRegistry",
+      "sublabel": "config/teams",
+      "pos": [280, 80],
+      "size": [140, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/boot.rb",
+          "line": 58,
+          "end_line": 58,
+          "label": "TeamRegistry"
+        }
+      ]
+    },
+    {
+      "id": "org",
+      "type": "backend",
+      "label": "OrgRegistry",
+      "sublabel": "config/org.yml",
+      "pos": [280, 220],
+      "size": [140, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/boot.rb",
+          "line": 59,
+          "end_line": 59,
+          "label": "OrgRegistry"
+        }
+      ]
+    },
+    {
+      "id": "agents",
+      "type": "backend",
+      "label": "AgentRegistry",
+      "sublabel": "config/agents",
+      "pos": [280, 360],
+      "size": [140, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/boot.rb",
+          "line": 60,
+          "end_line": 60,
+          "label": "AgentRegistry"
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "type": "backend",
+      "label": "AgentDefinition",
+      "sublabel": "soul · bindings",
+      "pos": [520, 360],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-team/lib/atlas/team/domain/agent_definition.rb",
+          "line": 22,
+          "end_line": 40,
+          "label": "profile fields"
+        }
+      ]
+    },
+    {
+      "id": "profile",
+      "type": "security",
+      "label": "SecurityProfile",
+      "sublabel": "trust · isolation",
+      "pos": [760, 360],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-team/lib/atlas/team/domain/agent_definition.rb",
+          "line": 36,
+          "end_line": 40,
+          "label": "isolation fields"
+        }
+      ]
+    },
+    {
+      "id": "roles",
+      "type": "security",
+      "label": "RoleToolRegistry",
+      "sublabel": "allow / deny overlay",
+      "pos": [520, 80],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/supervisor/infrastructure/role_tool_registry.rb",
+          "line": 12,
+          "end_line": 22,
+          "label": "for_role"
+        }
+      ]
+    },
+    {
+      "id": "base",
+      "type": "backend",
+      "label": "ToolRegistry",
+      "sublabel": "Core + plugins",
+      "pos": [760, 80],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/boot.rb",
+          "line": 42,
+          "end_line": 49,
+          "label": "Registry"
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Composition", "wraps": ["boot", "teams", "org", "agents"], "pad": 24 },
+    { "kind": "security-group", "label": "Effective agent", "wraps": ["agent", "profile", "roles", "base"], "pad": 24 }
+  ],
+  "connections": [
+    { "id": "boot-teams", "from": "boot", "to": "teams", "variant": "emphasis" },
+    { "id": "boot-org", "from": "boot", "to": "org", "variant": "emphasis" },
+    { "id": "boot-agents", "from": "boot", "to": "agents", "variant": "emphasis" },
+    { "id": "boot-roles", "from": "boot", "to": "roles", "label": "wire", "variant": "dashed", "fromSide": "top", "toSide": "left" },
+    { "id": "agents-agent", "from": "agents", "to": "agent", "label": "load", "variant": "emphasis" },
+    { "id": "agent-profile", "from": "agent", "to": "profile", "label": "effective", "variant": "security" },
+    { "id": "teams-roles", "from": "teams", "to": "roles", "label": "role_profile", "variant": "dashed" },
+    { "id": "roles-base", "from": "roles", "to": "base", "label": "filtered tools", "variant": "emphasis" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "First-class agents",
+      "items": [
+        "AgentDefinition carries soul, memory scope, bindings, and isolation fields",
+        "Not a free-form prompt blob"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Tool overlays",
+      "items": [
+        "RoleToolRegistry filters the base registry per role allowlist",
+        "PolicyGate still evaluates after overlay"
+      ]
+    }
+  ]
+}

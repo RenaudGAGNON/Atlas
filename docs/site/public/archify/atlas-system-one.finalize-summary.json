@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "/home/renaud/dev/Atlas/docs/site/diagrams/atlas-system-one.workflow.json",
+    "sha256": "faceac84b4c824462b5455874756a015fd47946bf523edfe4cd88800f369b06d",
+    "bytes": 8745
+  },
+  "artifact": {
+    "path": "/home/renaud/dev/Atlas/docs/site/public/archify/atlas-system-one.html",
+    "sha256": "e1d65557ba64d43d0ba115c6898baa70bdab1421f2f400d1bf1e16d5425d0ddd",
+    "bytes": 770621
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/home/renaud/dev/Atlas/docs/site/public/archify/atlas-system-one.finalize.json",
+    "summaryReceipt": "/home/renaud/dev/Atlas/docs/site/public/archify/atlas-system-one.finalize-summary.json",
+    "browserCheckReceipt": "/home/renaud/dev/Atlas/docs/site/public/archify/atlas-system-one.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.0.1",
+    "availableVersion": "3.0.1",
+    "releaseNotes": null,
+    "checkedAt": "2026-10-12T11:03:08.073Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 2369,
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "routesOverSuggestedBends": 4,
+      "routesOverSuggestedStretch": 3
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [],
+      "detours": [
+        {
+          "relationship": {
+            "id": "e-cron-wf",
+            "from": "cron",
+            "to": "runwf",
+            "label": "due workflow",
+            "collectionIndex": 2,
+            "artifactIndex": 3
+          },
+          "bends": 3,
+          "stretch": 1.102
+        },
+        {
+          "relationship": {
+            "id": "e-gw-handle",
+            "from": "gateway",
+            "to": "handle",
+            "label": "message",
+            "collectionIndex": 3,
+            "artifactIndex": 4
+          },
+          "bends": 3,
+          "stretch": 1.195
+        },
+        {
+          "relationship": {
+            "id": "e-handle-turn",
+            "from": "handle",
+            "to": "runturn",
+            "label": "turn",
+            "collectionIndex": 4,
+            "artifactIndex": 5
+          },
+          "bends": 3,
+          "stretch": 1.304
+        },
+        {
+          "relationship": {
+            "id": "e-tools-policy",
+            "from": "tools",
+            "to": "policy",
+            "label": "evaluate",
+            "collectionIndex": 5,
+            "artifactIndex": 6
+          },
+          "bends": 2,
+          "stretch": 5.738
+        },
+        {
+          "relationship": {
+            "id": "e-turn-mem",
+            "from": "runturn",
+            "to": "memory",
+            "label": "recall",
+            "collectionIndex": 7,
+            "artifactIndex": 8
+          },
+          "bends": 3,
+          "stretch": 1.398
+        },
+        {
+          "relationship": {
+            "id": "e-turn-tools",
+            "from": "runturn",
+            "to": "tools",
+            "label": "tool rounds",
+            "collectionIndex": 8,
+            "artifactIndex": 9
+          },
+          "bends": 2,
+          "stretch": 1.589
+        }
+      ],
+      "truncated": false
+    },
+    "hints": [
+      "cron → runwf needs 3 bends: move node cron or runwf so they share a row or column with matching centers, or sit diagonally with a clear corner.",
+      "gateway → handle needs 3 bends: move node gateway or handle so they share a row or column with matching centers, or sit diagonally with a clear corner.",
+      "handle → runturn needs 3 bends: move node handle or runturn so they share a row or column with matching centers, or sit diagonally with a clear corner.",
+      "tools → policy needs 2 bends: move node tools or policy so they share a row or column with matching centers, or sit diagonally with a clear corner.",
+      "runturn → memory needs 3 bends: move node runturn or memory so they share a row or column with matching centers, or sit diagonally with a clear corner.",
+      "runturn → tools needs 2 bends: move node runturn or tools so they share a row or column with matching centers, or sit diagonally with a clear corner."
+    ],
+    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
+  }
+}

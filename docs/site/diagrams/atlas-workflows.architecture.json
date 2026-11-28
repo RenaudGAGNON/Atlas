@@ -1,0 +1,297 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Workflows & missions (System Two)",
+    "subtitle": "Cron/CLI \u2192 RunWorkflow \u2192 DAG steps \u00b7 human \u00b7 durable state",
+    "output": "docs/site/public/archify/atlas-workflows.html",
+    "visual_preset": "editorial",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:RenaudGAGNON/Atlas.git",
+      "revision": "3243ad878a95618904b5c01e075ddd98468553e5",
+      "link_mode": "local-only"
+    }
+  },
+  "components": [
+    {
+      "id": "cron",
+      "type": "messagebus",
+      "label": "CronScheduler",
+      "sublabel": "tick",
+      "pos": [
+        40,
+        120
+      ],
+      "size": [
+        140,
+        64
+      ],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/supervisor/infrastructure/cron_scheduler.rb",
+          "line": 39,
+          "end_line": 47,
+          "label": "tick"
+        }
+      ]
+    },
+    {
+      "id": "cli",
+      "type": "frontend",
+      "label": "CLI / Admin",
+      "sublabel": "workflow \u00b7 mission",
+      "pos": [
+        40,
+        300
+      ],
+      "size": [
+        140,
+        64
+      ],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/boot.rb",
+          "line": 8,
+          "end_line": 8,
+          "label": "surfaces"
+        }
+      ]
+    },
+    {
+      "id": "runwf",
+      "type": "backend",
+      "label": "RunWorkflow",
+      "sublabel": "supervisor",
+      "pos": [
+        280,
+        200
+      ],
+      "size": [
+        148,
+        64
+      ],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/supervisor/application/run_workflow.rb",
+          "line": 36,
+          "end_line": 49,
+          "label": "call"
+        }
+      ]
+    },
+    {
+      "id": "start",
+      "type": "backend",
+      "label": "StartWorkflowRun",
+      "sublabel": "mission bootstrap",
+      "pos": [
+        520,
+        120
+      ],
+      "size": [
+        148,
+        64
+      ],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/supervisor/application/run_workflow.rb",
+          "line": 22,
+          "end_line": 23,
+          "label": "start_workflow"
+        }
+      ]
+    },
+    {
+      "id": "steps",
+      "type": "backend",
+      "label": "DAG steps",
+      "sublabel": "handlers / agent",
+      "pos": [
+        520,
+        300
+      ],
+      "size": [
+        148,
+        64
+      ],
+      "sources": [
+        {
+          "path": "gems/atlas-workflow/lib/atlas/workflow/infrastructure/workflow_yaml_loader.rb",
+          "line": 1,
+          "end_line": 40,
+          "label": "YAML loader"
+        }
+      ]
+    },
+    {
+      "id": "human",
+      "type": "security",
+      "label": "Human approval",
+      "sublabel": "checkpoint",
+      "pos": [
+        760,
+        120
+      ],
+      "size": [
+        148,
+        64
+      ],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/supervisor/application/run_workflow.rb",
+          "line": 26,
+          "end_line": 26,
+          "label": "human_approval"
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "type": "security",
+      "label": "DispatchPipeline",
+      "sublabel": "tool / pack steps",
+      "pos": [
+        760,
+        300
+      ],
+      "size": [
+        148,
+        64
+      ],
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/dispatch_pipeline.rb",
+          "line": 26,
+          "end_line": 61,
+          "label": "dispatch"
+        }
+      ]
+    },
+    {
+      "id": "repo",
+      "type": "database",
+      "label": "WorkflowRun store",
+      "sublabel": "durable state",
+      "pos": [
+        520,
+        440
+      ],
+      "size": [
+        148,
+        64
+      ],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/supervisor/application/run_workflow.rb",
+          "line": 22,
+          "end_line": 23,
+          "label": "run_repo"
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Triggers (System One tick)",
+      "wraps": [
+        "cron",
+        "cli"
+      ],
+      "pad": 24
+    },
+    {
+      "kind": "region",
+      "label": "System Two",
+      "wraps": [
+        "runwf",
+        "start",
+        "steps",
+        "human",
+        "repo"
+      ],
+      "pad": 24
+    }
+  ],
+  "connections": [
+    {
+      "id": "cron-wf",
+      "from": "cron",
+      "to": "runwf",
+      "label": "due job",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cli-wf",
+      "from": "cli",
+      "to": "runwf",
+      "label": "manual / resume",
+      "variant": "dashed"
+    },
+    {
+      "id": "wf-start",
+      "from": "runwf",
+      "to": "start",
+      "label": "bootstrap",
+      "variant": "emphasis"
+    },
+    {
+      "id": "wf-steps",
+      "from": "runwf",
+      "to": "steps",
+      "label": "advance",
+      "variant": "emphasis"
+    },
+    {
+      "id": "steps-human",
+      "from": "steps",
+      "to": "human",
+      "label": "human step",
+      "variant": "security"
+    },
+    {
+      "id": "steps-tools",
+      "from": "steps",
+      "to": "tools",
+      "label": "tool handlers",
+      "variant": "dashed"
+    },
+    {
+      "id": "steps-repo",
+      "from": "steps",
+      "to": "repo",
+      "label": "persist",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "human-repo",
+      "from": "human",
+      "to": "repo",
+      "label": "checkpoint",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "right"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "orange",
+      "title": "Handoff",
+      "items": [
+        "Cron tick is System One scheduling; RunWorkflow owns durable deliberation",
+        "CLI/Admin can start or resume the same run store"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Human + tools",
+      "items": [
+        "Checkpoints pause without losing DAG state",
+        "Tool steps still go through DispatchPipeline"
+      ]
+    }
+  ]
+}

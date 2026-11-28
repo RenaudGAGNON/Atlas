@@ -1,0 +1,18 @@
+# Native Decision Model (Laya) on the local llama-server router (:8089).
+# API: POST {base_url}/systemone  — see ggml-org decision models.
+decision:
+  enabled: true
+  model: jev-classifier
+  api: systemone
+  timeout: 12
+  temperature: 0
+  # Gate inbound chat/voice before spending a full RunTurn on `coder`
+  turn_gate_enabled: true
+  addressed_threshold: 0.45
+  run_threshold: 0.5
+  # Require this confidence before honouring intent=stop (Laya can be noisy)
+  stop_confidence_min: 0.55
+  # Router ResolveModel: drop role/type picks below this confidence
+  classifier_confidence_min: 0.45
+  # decide.batch max items per call
+  max_batch_items: 50

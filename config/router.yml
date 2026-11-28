@@ -1,20 +1,25 @@
 # frozen_string_literal: true
 
 router:
-  default_model: auto
+  # Prefer local coder on the llama-server router; cloud remains as fallback.
+  default_model: coder
   rules:
     - match: { task_role: architect }
-      model: anthropic/claude-sonnet-4
+      model: coder
     - match: { task_role: developer }
-      model: openai/gpt-4o
+      model: coder
     - match: { task_role: reviewer }
-      model: anthropic/claude-sonnet-4
+      model: coder
     - match: { task_type: summarize }
-      model: openai/gpt-4o-mini
+      model: coder
   classifier:
-    enabled: false
-    model: openai/gpt-4o-mini
+    # When decision.yml is enabled, DecisionFactory injects JevLikeClassifier
+    # (System One / jev-classifier). This flag also enables the legacy LlmTaskClassifier
+    # fallback path in workflows when DecisionFactory is unavailable.
+    enabled: true
+    model: jev-classifier
   fallback:
+    - coder
     - openrouter/auto
     - openai/gpt-4o-mini
   budget:

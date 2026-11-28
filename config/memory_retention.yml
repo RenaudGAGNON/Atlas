@@ -1,0 +1,16 @@
+# frozen_string_literal: true
+
+defaults:
+  cold_ttl_days: 180
+  cold_min_idle_days: 90
+  cold_max_access_count: 1
+  conversation_ttl_days: 30
+  protected_access_threshold: 3
+  decay_lambda: 0.01
+  min_recall_score: 0.05
+
+scopes:
+  conversation:
+    ttl_days: 30
+  global:
+    cold_ttl_days: 365

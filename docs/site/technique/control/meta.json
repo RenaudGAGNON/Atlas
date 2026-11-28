@@ -1,0 +1,9 @@
+{
+  "title": "Control plane",
+  "description": "Pipeline outils, guardrails, policy, isolation, credentials",
+  "pages": [
+    "tools-pipeline",
+    "isolation-sandbox",
+    "credentials"
+  ]
+}

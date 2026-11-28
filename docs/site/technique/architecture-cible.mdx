@@ -1,0 +1,135 @@
+---
+title: Architecture cible Atlas
+description: Bounded contexts hexagonaux, composition root et flux bout-en-bout de l’Agent OS
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
+
+> Atlas cible : orchestration déterministe au-dessus d’un runtime LLM minimal — hexagonal par gem, control plane séparé de l’execution plane.
+
+**Generated:** 2026-10-13 02:54:35 +0200
+
+## Takeaway
+
+L’architecture cible n’est pas « un gros agent chat ». C’est un **Agent OS** : surfaces (CLI, gateway, cron, admin, MCP) → `Atlas::Boot` → supervisor → runtime FSM + tools pipeline, avec mémoire, policy et sandbox comme plans orthogonaux.
+
+La big picture interactive est sur la [home Technique](/docs/technique). Catalogue rôle / apport : [Composants](/docs/technique/composants). Ici : les **principes**, le **pourquoi** de chaque choix, et le flux bout-en-bout.
+
+## Rôle de l’architecture (et de Boot)
+
+L’architecture hexagonale + `Atlas::Boot` jouent le rôle de **colonne vertébrale** :
+
+| Pièce | Rôle | Apport |
+|-------|------|--------|
+| Gems domain/application/infra | Isoler les règles du transport | Changer Discord / Sequel sans réécrire la policy |
+| `atlas-ports` / `atlas-types` | Contrats et Result | Adapters interchangeables, erreurs typées |
+| `Atlas::Boot.for(surface:)` | Composition root unique | Même registry, hooks, guardrails sur toutes les surfaces |
+| Plans orthogonaux | Control / cognition / orchestration / surfaces | Évoluer un plan sans casser les autres |
+
+Sans Boot unique, CLI et gateway divergent en sécurité. Sans hexagonal, les règles métier absorbent Sequel et Discord.
+
+## Fonctionnement (message → réponse)
+
+Voir le schéma e2e ci-dessous. En résumé : surface Bootée → orchestrateur (agent + SecurityProfile) → recall mémoire → `RunTurn` → LLM → chaque tool via `DispatchPipeline` → sandbox/broker → retain → reply canal.
+
+## Problème de départ
+
+Un agent LLM sans architecture finit par :
+
+- mélanger auth Discord et droits shell ;
+- exécuter des tools « parce que le modèle l’a demandé » ;
+- perdre l’état des missions longues dans le fil de chat ;
+- dépendre d’un daemon Docker ou d’un host permissif.
+
+Atlas inverse la priorité : **le déterminisme et le fail-closed d’abord**, le LLM ensuite. Le modèle propose ; le pipeline dispose.
+
+## Principes (et ce qu’ils empêchent)
+
+| Principe | Implication concrète | Ce qu’on évite |
+|----------|----------------------|----------------|
+| Hexagonal par gem | `domain` / `application` / `infrastructure` ; domain sans infra | Couplage Sequel/Discord dans les règles métier |
+| Composition root unique | `Atlas::Boot.for(surface:)` | Wiring ad hoc différent entre CLI et gateway |
+| Control ≠ execution | PolicyGate / guardrails / approvals vs SandboxRunner / broker | « Allow policy » qui exécute quand même sur le host |
+| Determinism over prompts | DAG YAML, checkpoints, human steps, replay | Missions critiques reconstruites à chaque tour de chat |
+| Fail-closed | Backend sandbox manquant → deny | Fallback silencieux vers `Process.spawn` host |
+
+## Couches d’une gem
+
+Chaque bounded context suit la même anatomie :
+
+```text
+lib/atlas/<context>/
+├── domain/           # entités, règles — zéro infra
+├── application/      # use cases (1 classe = 1 intention)
+└── infrastructure/   # Sequel, HTTP, Firecracker, Discord…
+```
+
+Règle de dépendance :
+
+```text
+adapters → application → domain
+infrastructure implémente ports ← application
+domain n’importe jamais infrastructure
+```
+
+Exemple : `atlas-memory` expose `RetainMemory` / `RecallMemory` (application) sur un port `MemoryStore` ; Sequel et Qdrant sont des adapters. Le runtime ne sait pas si le rappel vient du FTS ou du hybrid RRF.
+
+Les gems fondation (`atlas-types`, `atlas-ports`, `atlas-events`) ne portent **aucune** I/O : Result, IDs, protocoles RBS, events immutables. Tout le reste s’empile dessus.
+
+## Composition root
+
+`Atlas::Boot.for(surface:)` est le seul endroit qui :
+
+- crée le `ToolRegistry` avec capabilities + shell approval + guardrails ;
+- enregistre `Tools::Core` et éventuellement la délégation ;
+- charge les manifests plugins et attache MCP ;
+- construit `TeamRegistry` / `OrgRegistry` / `AgentRegistry` / `RoleToolRegistry`.
+
+Les surfaces (`:cli`, `:gateway`, `:workflow`, `:cron`, `:mcp`, `:admin`) ne sont que des **intents** de démarrage. Elles ne réimplémentent pas la sécurité.
+
+## Flux bout-en-bout (message → réponse)
+
+<ArchifyEmbed
+  src="/archify/atlas-e2e.html"
+  title="Message → reply end-to-end"
+  caption="Boot → Handle/Workflow → recall → RunTurn → LLM → DispatchPipeline → retain → reply"
+  height={680}
+/>
+
+En prose : un événement (chat, slash, cron) entre par une surface déjà Bootée. L’orchestrateur résout l’agent et son `SecurityProfile`, rappelle la mémoire utile, puis confie le tour à `RunTurn`. Le LLM peut demander des tools ; chaque appel traverse hooks → guardrails → PolicyGate → sandbox. Les résultats reviennent dans la conversation ; la mémoire peut retenir en async ; la réponse part sur le canal (souvent un thread Discord).
+
+## Dualité System One / System Two
+
+Deux modes d’exécution, **un** control plane :
+
+- **System One** — réactif : gateway, chat CLI, tick cron. Latence et streaming d’abord.
+- **System Two** — délibératif : YAML DAG, missions, checkpoints humains, REX.
+
+Voir [System One](/docs/technique/orchestration/system-one). Règle opérationnelle : ne monte pas un workflow pour un tour de chat ; n’enchaîne pas 12 tools ad hoc dans le chat quand la topologie est déjà connue.
+
+## État vs cible
+
+<Tabs items={['Livré (socle)', 'Cible optimisée']}>
+  <Tab value="Livré (socle)">
+    Hexagonal 24+ gems, Boot multi-surface, Isolation Continuum, Memory Fabric FTS+Qdrant, tool packs, Firecracker microvm, Discord threads, automations cron, PolicyGate + guardrails.
+  </Tab>
+  <Tab value="Cible optimisée">
+    Warm pool Firecracker, `pack.yml` force-microvm, timezone cron, event-stream automations, ACP subagents, Goals/Plans first-class (parity DeepSeek Harness).
+  </Tab>
+</Tabs>
+
+<Callout type="warn">
+  La cible n’introduit pas de daemon Docker obligatoire : local-first, rootless, fail-closed. Firecracker reste le sandbox fort ; kern n’accélère que le palier `container`.
+</Callout>
+
+## Enforcement
+
+Les frontières ne sont pas seulement documentaires : `bin/architecture` / `rake architecture:check` (et la CI) refusent les imports interdits (ex. domain qui tire `atlas-cli`, mission qui dépend directement de runtime).
+
+## Sources
+
+- `docs/architecture/hexagonal.md`
+- `docs/projets/Atlas.md`
+- `gems/atlas-supervisor/lib/atlas/boot.rb`
+- `docs/epics/EPIC-00-foundation.md` · `EPIC-03` · `EPIC-49`

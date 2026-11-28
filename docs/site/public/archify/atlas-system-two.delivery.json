@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "3437c6de-702d-42e9-90dd-41217c02a644",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/renaud/dev/Atlas/docs/site/diagrams/atlas-system-two.architecture.json",
+  "output": "/home/renaud/dev/Atlas/docs/site/public/archify/atlas-system-two.html",
+  "specification": {
+    "sha256": "b1874577f9bb7b775b4827844a562b936e5415fb88a83acd2999fe38e9247ce4",
+    "bytes": 4202
+  },
+  "artifact": {
+    "sha256": "474577e3fe528f2e3a87100cdc2dc7b65b17c820f3ccb393a0789741005cd86f",
+    "bytes": 755560
+  }
+}

@@ -15,6 +15,9 @@ toolset:
   - invoke_subagent
   - route_to_role
   - escalate_to_service
+  - text.normalize
+  - text.extract_urls
+  - text.slugify
 forbidden:
   - shell
   - write_file

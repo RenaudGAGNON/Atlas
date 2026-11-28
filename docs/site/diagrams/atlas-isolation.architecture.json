@@ -1,0 +1,249 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Atlas Isolation Continuum",
+    "subtitle": "PolicyGate authority · sandbox blast radius · broker secrets",
+    "output": "docs/site/public/archify/atlas-isolation.html",
+    "visual_preset": "editorial",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:RenaudGAGNON/Atlas.git",
+      "revision": "3243ad878a95618904b5c01e075ddd98468553e5",
+      "link_mode": "local-only"
+    }
+  },
+  "components": [
+    {
+      "id": "agent",
+      "type": "backend",
+      "label": "AgentDefinition",
+      "sublabel": "trust · isolation",
+      "pos": [40, 120],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-team/lib/atlas/team/domain/agent_definition.rb",
+          "line": 22,
+          "end_line": 40,
+          "label": "trust·isolation"
+        }
+      ]
+    },
+    {
+      "id": "role",
+      "type": "backend",
+      "label": "RoleProfile",
+      "sublabel": "defaults + overlays",
+      "pos": [40, 280],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-supervisor/lib/atlas/supervisor/infrastructure/role_tool_registry.rb",
+          "line": 12,
+          "end_line": 40,
+          "label": "for_role"
+        }
+      ]
+    },
+    {
+      "id": "guardrails",
+      "type": "security",
+      "label": "ParametricGuardrails",
+      "sublabel": "FS · shell · depth",
+      "pos": [260, 120],
+      "size": [156, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/parametric_guardrails.rb",
+          "line": 46,
+          "end_line": 65,
+          "label": "check_input"
+        }
+      ]
+    },
+    {
+      "id": "policy",
+      "type": "security",
+      "label": "PolicyGate",
+      "sublabel": "allow · deny · approve",
+      "tag": "authority",
+      "pos": [260, 280],
+      "size": [156, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/policy_gate.rb",
+          "line": 23,
+          "end_line": 31,
+          "label": "evaluate"
+        }
+      ]
+    },
+    {
+      "id": "approval",
+      "type": "security",
+      "label": "Human approval",
+      "sublabel": "durable wait",
+      "pos": [260, 440],
+      "size": [156, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/dispatch_pipeline.rb",
+          "line": 97,
+          "end_line": 125,
+          "label": "require_approval"
+        }
+      ]
+    },
+    {
+      "id": "resolver",
+      "type": "security",
+      "label": "Sandbox Resolver",
+      "sublabel": "for_profile",
+      "tag": "blast radius",
+      "pos": [520, 280],
+      "size": [156, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/sandbox/resolver.rb",
+          "line": 20,
+          "end_line": 34,
+          "label": "for_profile"
+        }
+      ]
+    },
+    {
+      "id": "process",
+      "type": "backend",
+      "label": "process",
+      "sublabel": "bwrap / ProcessSandbox",
+      "pos": [760, 120],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/sandbox/resolver.rb",
+          "line": 27,
+          "end_line": 33,
+          "label": "process"
+        }
+      ]
+    },
+    {
+      "id": "container",
+      "type": "cloud",
+      "label": "container",
+      "sublabel": "kern · podman/docker",
+      "pos": [760, 280],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/sandbox/resolver.rb",
+          "line": 25,
+          "end_line": 26,
+          "label": "container"
+        }
+      ]
+    },
+    {
+      "id": "microvm",
+      "type": "security",
+      "label": "microvm",
+      "sublabel": "Firecracker",
+      "tag": "strong",
+      "pos": [760, 440],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/sandbox/microvm_sandbox.rb",
+          "line": 12,
+          "end_line": 36,
+          "label": "MicrovmSandbox"
+        }
+      ]
+    },
+    {
+      "id": "broker",
+      "type": "database",
+      "label": "CredentialBroker",
+      "sublabel": "mint · proxy",
+      "pos": [1000, 200],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "gems/atlas-tools/lib/atlas/tools/credential_broker.rb",
+          "line": 40,
+          "end_line": 53,
+          "label": "mint"
+        }
+      ]
+    },
+    {
+      "id": "egress",
+      "type": "cloud",
+      "label": "Egress profile",
+      "sublabel": "network_profiles",
+      "pos": [1000, 360],
+      "size": [148, 64],
+      "sources": [
+        {
+          "path": "docs/architecture/isolation-continuum.md",
+          "line": 1,
+          "end_line": 40,
+          "label": "continuum"
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Control plane",
+      "wraps": ["agent", "role", "guardrails", "policy", "approval"],
+      "pad": 24
+    },
+    {
+      "kind": "security-group",
+      "label": "Execution plane · continuum",
+      "wraps": ["resolver", "process", "container", "microvm", "broker", "egress"],
+      "pad": 24
+    }
+  ],
+  "connections": [
+    { "id": "agent-policy", "from": "agent", "to": "policy", "label": "SecurityProfile", "variant": "emphasis" },
+    { "id": "role-policy", "from": "role", "to": "policy", "label": "defaults", "variant": "dashed" },
+    { "id": "gr-policy", "from": "guardrails", "to": "policy", "label": "ok → evaluate", "variant": "security", "fromSide": "bottom", "toSide": "top" },
+    { "id": "policy-approve", "from": "policy", "to": "approval", "label": "require_approval", "variant": "security", "fromSide": "bottom", "toSide": "top" },
+    { "id": "policy-resolver", "from": "policy", "to": "resolver", "label": "allow", "variant": "emphasis" },
+    { "id": "res-process", "from": "resolver", "to": "process", "label": "trusted", "variant": "dashed", "fromSide": "top", "toSide": "left" },
+    { "id": "res-container", "from": "resolver", "to": "container", "label": "normal", "variant": "default" },
+    { "id": "res-microvm", "from": "resolver", "to": "microvm", "label": "untrusted", "variant": "security", "fromSide": "bottom", "toSide": "left" },
+    { "id": "res-broker", "from": "resolver", "to": "broker", "label": "scoped mint", "variant": "dashed", "fromSide": "right", "toSide": "left" },
+    { "id": "res-egress", "from": "resolver", "to": "egress", "label": "network_profile", "variant": "dashed", "fromSide": "right", "toSide": "left" }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Three roles, no substitutes",
+      "items": [
+        "PolicyGate decides authority; sandbox bounds blast radius; broker holds secrets",
+        "Guardrails fail closed before PolicyGate evaluates"
+      ]
+    },
+    {
+      "dot": "orange",
+      "title": "Continuum",
+      "items": [
+        "process → container (kern optional) → Firecracker microvm",
+        "untrusted never stays on process — bump to microvm"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Fail-closed",
+      "items": [
+        "Missing sandbox backend denies — never silent host fallback",
+        "Host Atlas paths stay outside the guest"
+      ]
+    }
+  ]
+}

@@ -71,6 +71,34 @@ llm:
 
 **`openrouter/auto`** : fonctionnalité OpenRouter — leur routeur choisit le modèle automatiquement (ce n'est pas un modèle GPT/Claude fixe). Pour un modèle précis : `anthropic/claude-sonnet-4`, `openai/gpt-4o`, etc.
 
+### Décision System One (local llama-server router)
+
+Routeur local `http://127.0.0.1:8089/v1` :
+
+| Preset | Model id | Usage |
+|--------|----------|--------|
+| `coder` | `codeer` (Qwen2.5 Coder) | chat / RunTurn |
+| `jev-classifier` | `jev-classifier` (Laya) | `POST /v1/systemone` |
+
+`config/decision.yml` (`api: systemone`) pilote Laya. Trois usages :
+
+| Usage | Composant | Effet |
+|-------|-----------|--------|
+| Routeur LLM | `JevLikeClassifier` → `ResolveModel` | choisit `task_role` / `task_type` → modèle (`coder`…) |
+| Avant RunTurn | `TurnGate` (gateway) | `run_turn` / `skip` / `stop` |
+| Classif générique | tool / handler **`decide.batch`** | classe un lot d’items (mails, veille, tickets…) via questions Choice/Score/Noul ; filtre `keep_if` optionnel |
+
+L’agent compose les questions ; **aucun module nommé mail/veille**. Exemples :
+
+- Inbox : `gmail.fetch_unread` → `decide.batch` (importance / keep) → synthèse sur `kept`
+- Veille techno : collecter des items → `decide.batch` (relevance / keep) → synthèse
+
+Workflow générique : `examples/workflows/decide_then_summarize.yml`.
+
+Pipeline SDD (étude Q&A → ADR → archi HITL → docs → plan → code) : [`examples/workflows/sdd_from_brief.yml`](../examples/workflows/sdd_from_brief.yml) — voir [`docs/sdd-from-brief.md`](sdd-from-brief.md).
+
+API : `SystemOneEngine` (natif), `DecideBatch`, `JevLikeEngine` (chat JSON).
+
 Édition : Operator UI **#/llm** ou `GET/PUT /v1/llm`.
 
 ## Operator UI

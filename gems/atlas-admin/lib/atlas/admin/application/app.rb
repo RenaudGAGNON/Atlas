@@ -4,6 +4,7 @@ require "json"
 require "rack"
 require "yaml"
 require "cgi"
+require "fileutils"
 
 module Atlas
   module Admin
@@ -180,9 +181,15 @@ module Atlas
         return plugins_index if path == "/v1/plugins"
         return plugin_show(::Regexp.last_match(1)) if path.match(%r{\A/v1/plugins/([^/]+)\z})
         return plugin_admin(::Regexp.last_match(1)) if path.match(%r{\A/v1/plugins/([^/]+)/admin\z})
+        return skills_index if path == "/v1/skills"
+        return workspaces_index if path == "/v1/workspaces"
+        return workspace_show(::Regexp.last_match(1)) if path.match(%r{\A/v1/workspaces/([^/]+)\z})
         return tools_index(request) if path == "/v1/tools"
         return boot_summary if path == "/v1/system/boot"
         return doctor if path == "/v1/system/doctor"
+        return doctor_repair(request) if path == "/v1/system/doctor/repair"
+        return mcp_apps_index if path == "/v1/mcp/apps"
+        return mcp_app_show(::Regexp.last_match(1)) if path.match(%r{\A/v1/mcp/apps/([^/]+)\z})
         return audit_index if path == "/v1/system/audit"
         return config_get("policy") if path == "/v1/config/policy"
         return config_get("guardrails") if path == "/v1/config/guardrails"
@@ -203,6 +210,7 @@ module Atlas
         return ui_schema(::Regexp.last_match(1)) if path.match(%r{\A/v1/ui/schemas/([^/]+)\z})
         return rex_list if path == "/v1/rex"
         return memory_search(request) if path == "/v1/memory/search"
+        return memory_wiki(request) if path == "/v1/memory/wiki"
         return memories_decisions(request) if path == "/v1/memory/decisions"
         return swarm_status if path == "/v1/swarm"
         return teams_index if path == "/v1/teams"
@@ -225,6 +233,7 @@ module Atlas
         return mission_resume(::Regexp.last_match(1), request) if path.match(%r{\A/v1/missions/([^/]+)/resume\z})
         return approval_resolve(::Regexp.last_match(1), request) if path.match(%r{\A/v1/approvals/([^/]+)/resolve\z})
         return system_reload(request) if path == "/v1/system/reload"
+        return doctor_repair(request) if path == "/v1/system/doctor/repair"
         return improve_analyze(::Regexp.last_match(1)) if path.match(%r{\A/v1/improve/analyze/([^/]+)\z})
         return improve_apply(::Regexp.last_match(1)) if path.match(%r{\A/v1/improve/proposals/([^/]+)/apply\z})
         return improve_reject(::Regexp.last_match(1)) if path.match(%r{\A/v1/improve/proposals/([^/]+)/reject\z})
@@ -234,6 +243,14 @@ module Atlas
         return chat_thread_compress(::Regexp.last_match(1)) if path.match(%r{\A/v1/chat/threads/([^/]+)/compress\z})
         return chat_thread_artifact(::Regexp.last_match(1), request) if path.match(%r{\A/v1/chat/threads/([^/]+)/artifacts\z})
         return plugin_validate if path == "/v1/plugins/validate"
+        return plugin_install(request) if path == "/v1/plugins/install"
+        return plugin_enable(::Regexp.last_match(1)) if path.match(%r{\A/v1/plugins/([^/]+)/enable\z})
+        return plugin_disable(::Regexp.last_match(1)) if path.match(%r{\A/v1/plugins/([^/]+)/disable\z})
+        return workspace_create(request) if path == "/v1/workspaces"
+        return workspace_handoff(::Regexp.last_match(1), request) if path.match(%r{\A/v1/workspaces/([^/]+)/handoff\z})
+        return workspace_turn(::Regexp.last_match(1), request) if path.match(%r{\A/v1/workspaces/([^/]+)/turn\z})
+        return workspace_member(::Regexp.last_match(1), request) if path.match(%r{\A/v1/workspaces/([^/]+)/members\z})
+        return session_handoff(::Regexp.last_match(1), request) if path.match(%r{\A/v1/sessions/([^/]+)/handoff\z})
         return rex_run(request) if path == "/v1/rex/weekly"
         return memory_retain(request) if path == "/v1/memory/retain"
         return export_trajectories(request) if path == "/v1/export/trajectories"
@@ -602,8 +619,162 @@ module Atlas
         json(200, { ok: true, count: manifests.size, names: manifests.map { |m| m[:name] } })
       end
 
+      def plugin_enable(name)
+        state_path = plugin_state_path
+        state = load_plugin_state(state_path)
+        state["disabled"] = Array(state["disabled"]).reject { |n| n.to_s == name.to_s }
+        FileUtils.mkdir_p(File.dirname(state_path))
+        File.write(state_path, YAML.dump(state))
+        @audit.record!(action: "plugins.enable", resource: name)
+        json(200, { ok: true, name: name, enabled: true })
+      end
+
+      def plugin_disable(name)
+        state_path = plugin_state_path
+        state = load_plugin_state(state_path)
+        state["disabled"] = (Array(state["disabled"]) + [name.to_s]).uniq
+        FileUtils.mkdir_p(File.dirname(state_path))
+        File.write(state_path, YAML.dump(state))
+        @audit.record!(action: "plugins.disable", resource: name)
+        json(200, { ok: true, name: name, enabled: false })
+      end
+
+      def plugin_install(request)
+        body = parse_json(request)
+        source = (body["source"] || body[:source]).to_s
+        return json(400, { error: "source required" }) if source.empty?
+
+        require "atlas/supervisor"
+        store = Atlas::Supervisor::ToolStagingStore.new
+        item = store.stage_plugin!(source_dir: source)
+        @audit.record!(action: "plugins.install", resource: item.name, payload: { staging_id: item.id })
+        json(200, { ok: true, staging_id: item.id, name: item.name, status: item.status })
+      rescue StandardError => e
+        json(400, { error: e.message })
+      end
+
+      def plugin_state_path
+        File.join(Dir.pwd, ".atlas/plugins/state.yml")
+      end
+
+      def load_plugin_state(path)
+        return { "disabled" => [] } unless File.file?(path)
+
+        YAML.safe_load_file(path) || { "disabled" => [] }
+      rescue StandardError
+        { "disabled" => [] }
+      end
+
+      def skills_index
+        require "atlas/context"
+        require "atlas/supervisor"
+        catalog = Atlas::Context::SkillCatalog.new.discover.map do |s|
+          { name: s.name, description: s.description, path: s.path }
+        end
+        promoted = Atlas::Supervisor::ToolStagingStore.new.promoted_registry["skills"] || []
+        json(200, { skills: catalog, promoted: promoted })
+      rescue StandardError => e
+        json(200, { skills: [], promoted: [], error: e.message })
+      end
+
+      def workspace_store
+        @workspace_store ||= Atlas::Runtime::SharedWorkspaceStore.new(db: @db)
+      end
+
+      def workspaces_index
+        json(200, { workspaces: workspace_store.list })
+      rescue StandardError => e
+        json(200, { workspaces: [], error: e.message })
+      end
+
+      def workspace_show(id)
+        ws = workspace_store.find(id)
+        return json(404, { error: "not found" }) unless ws
+
+        json(200, ws)
+      end
+
+      def workspace_create(request)
+        body = parse_json(request)
+        ws = workspace_store.create!(
+          project_slug: body["project_slug"] || body[:project_slug] || "default",
+          team_id: body["team_id"] || body[:team_id] || "dev",
+          owner_id: body["owner_id"] || body[:owner_id] || "operator",
+          session_id: body["session_id"] || body[:session_id]
+        )
+        @audit.record!(action: "workspace.create", resource: ws[:id])
+        json(200, ws)
+      rescue StandardError => e
+        json(400, { error: e.message })
+      end
+
+      def workspace_handoff(id, request)
+        body = parse_json(request)
+        to_user = body["to_user"] || body[:to_user]
+        return json(400, { error: "to_user required" }) if to_user.to_s.empty?
+
+        ws = workspace_store.handoff!(
+          workspace_id: id,
+          to_user: to_user,
+          from_user: body["from_user"] || body[:from_user]
+        )
+        @audit.record!(action: "workspace.handoff", resource: id, payload: { to_user: to_user })
+        json(200, ws)
+      rescue StandardError => e
+        json(400, { error: e.message })
+      end
+
+      def workspace_turn(id, request)
+        body = parse_json(request)
+        user_id = body["user_id"] || body[:user_id] || "operator"
+        result = workspace_store.acquire_turn!(workspace_id: id, user_id: user_id)
+        json(result[:ok] ? 200 : 409, result)
+      rescue StandardError => e
+        json(400, { error: e.message })
+      end
+
+      def workspace_member(id, request)
+        body = parse_json(request)
+        user_id = body["user_id"] || body[:user_id]
+        role = body["role"] || body[:role] || "viewer"
+        return json(400, { error: "user_id required" }) if user_id.to_s.empty?
+
+        ws = workspace_store.add_member!(workspace_id: id, user_id: user_id, role: role)
+        scopes = workspace_store.memory_scopes_for(workspace_id: id, user_id: user_id)
+        @audit.record!(action: "workspace.member", resource: id, payload: { user_id: user_id, role: role })
+        json(200, ws.merge(memory_scopes: scopes))
+      rescue StandardError => e
+        json(400, { error: e.message })
+      end
+
+      def session_handoff(session_id, request)
+        body = parse_json(request)
+        to_user = body["to_user"] || body[:to_user]
+        return json(400, { error: "to_user required" }) if to_user.to_s.empty?
+
+        ws = workspace_store.list.find { |w| w[:session_id].to_s == session_id.to_s }
+        unless ws
+          ws = workspace_store.create!(
+            project_slug: "session",
+            team_id: "dev",
+            owner_id: body["from_user"] || body[:from_user] || "operator",
+            session_id: session_id
+          )
+        end
+        updated = workspace_store.handoff!(
+          workspace_id: ws[:id],
+          to_user: to_user,
+          from_user: body["from_user"] || body[:from_user]
+        )
+        json(200, updated)
+      rescue StandardError => e
+        json(400, { error: e.message })
+      end
+
       def serialize_plugin(manifest, extensions)
         ext = extensions.find { |e| e[:name].to_s == manifest[:name].to_s }
+        state = load_plugin_state(plugin_state_path)
+        disabled = Array(state["disabled"]).map(&:to_s)
         {
           name: manifest[:name],
           version: manifest[:version],
@@ -611,6 +782,7 @@ module Atlas
           tools: manifest[:tools],
           skills: manifest[:skills],
           capabilities: manifest[:capabilities],
+          enabled: !disabled.include?(manifest[:name].to_s),
           admin: ext
         }
       end
@@ -650,8 +822,10 @@ module Atlas
           { id: "org", label: "Org", path: "#/org", group: "org" },
           { id: "agents", label: "Agents", path: "#/agents", group: "org" },
           { id: "memory", label: "Memory", path: "#/memory", group: "org" },
+          { id: "workspaces", label: "Workspaces", path: "#/workspaces", group: "org" },
           { id: "improve", label: "Improve / REX", path: "#/improve", group: "improve" },
-          { id: "plugins", label: "Plugins", path: "#/plugins", group: "plugins" }
+          { id: "plugins", label: "Plugins", path: "#/plugins", group: "plugins" },
+          { id: "mcp-apps", label: "MCP Apps", path: "#/mcp-apps", group: "plugins" }
         ]
         plugin_menus = Array(@boot&.plugin_result&.admin_extensions).flat_map do |ext|
           Array(ext[:menu]).map do |item|
@@ -954,7 +1128,12 @@ module Atlas
         rescue StandardError
           false
         end
-        json(200, { runs: rows, workflow_paths: workflows })
+        jobs = if @db.table_exists?(:scheduled_jobs)
+                 @db[:scheduled_jobs].order(Sequel.desc(:created_at)).limit(100).all
+               else
+                 []
+               end
+        json(200, { runs: rows, workflow_paths: workflows, scheduled_jobs: jobs })
       end
 
       def chat_websocket(env, request)
@@ -993,6 +1172,71 @@ module Atlas
           operator_token_set: @auth.enabled?
         }
         json(200, { status: checks.values.all? ? "ok" : "degraded", checks: checks })
+      end
+
+      def doctor_repair(request)
+        require "atlas/cli"
+        dry_run = request.params["dry_run"].to_s != "0"
+        dry_run = true if request.request_method == "GET"
+        if request.request_method == "POST"
+          body = parse_json(request) rescue {}
+          dry_run = body.fetch("dry_run", body.fetch(:dry_run, true))
+        end
+        result = Atlas::CLI::Doctor.repair(dry_run: dry_run)
+        @audit.record!(action: "system.doctor_repair", payload: { dry_run: dry_run, count: result[:plan].size })
+        json(200, result)
+      rescue StandardError => e
+        json(500, { error: e.message })
+      end
+
+      def mcp_apps_index
+        apps = discover_mcp_apps
+        json(200, { apps: apps })
+      end
+
+      def mcp_app_show(name)
+        app = discover_mcp_apps.find { |a| a[:name].to_s == name.to_s }
+        return json(404, { error: "not found" }) unless app
+
+        json(200, app)
+      end
+
+      def discover_mcp_apps
+        path = File.join(Dir.pwd, "config/mcp.yml")
+        return default_mcp_apps unless File.file?(path)
+
+        require "yaml"
+        cfg = YAML.safe_load_file(path) || {}
+        servers = cfg["servers"] || cfg["mcp"] || {}
+        Array(servers).filter_map do |entry|
+          entry = entry.transform_keys(&:to_s) if entry.is_a?(Hash)
+          next unless entry.is_a?(Hash)
+
+          name = (entry["name"] || entry["id"]).to_s
+          next if name.empty?
+
+          {
+            name: name,
+            title: entry["title"] || name,
+            ui_url: entry["ui_url"] || entry.dig("app", "url"),
+            sandboxed: true,
+            description: entry["description"].to_s
+          }
+        end
+      rescue StandardError
+        default_mcp_apps
+      end
+
+      def default_mcp_apps
+        [
+          {
+            name: "hello",
+            title: "Hello MCP App",
+            ui_url: "/app/mcp-apps/hello.html",
+            sandboxed: true,
+            description: "Stub interactive MCP App (EPIC-64)"
+          }
+        ]
       end
 
       def audit_index
@@ -1057,15 +1301,108 @@ module Atlas
       end
 
       def gateway_status
+        require "atlas/gateway"
         path = File.join(@config_root, "config/gateway/discord.yml")
-        config = File.file?(path) ? YAML.safe_load_file(path) : {}
+        config_present = File.file?(path)
+        discord = load_discord_gateway_config(path)
+
+        token_env = (discord[:token_env] || discord["token_env"] || "DISCORD_BOT_TOKEN").to_s
+        allowed_users = Array(discord[:allowed_users] || discord["allowed_users"]).map(&:to_s)
+        pairing_enabled = if discord.key?(:pairing_enabled) || discord.key?("pairing_enabled")
+                            !!discord.fetch(:pairing_enabled) { discord["pairing_enabled"] }
+                          else
+                            true
+                          end
+
         json(200, {
+               surface: "discord",
                channel: "discord",
-               token_env: config["token_env"] || config[:token_env],
-               allowed_users_count: Array(config["allowed_users"] || config[:allowed_users]).size,
-               pairing_enabled: config.fetch("pairing_enabled", config.fetch(:pairing_enabled, true)),
+               config_path: path,
+               config_present: config_present,
+               token_env: token_env,
+               token_configured: !ENV[token_env].to_s.empty?,
+               application_id_configured: !ENV["DISCORD_APPLICATION_ID"].to_s.empty?,
+               notify_channel: ENV["DISCORD_NOTIFY_CHANNEL"],
+               allowed_users: allowed_users,
+               allowed_users_count: allowed_users.size,
+               pairing_enabled: pairing_enabled,
+               pairing_code: discord[:pairing_code] || discord["pairing_code"] || "ATLAS-PAIR",
+               worker_script: discord[:worker_script] || discord["worker_script"],
+               agent_bindings: discord_agent_bindings,
+               service_channels: discord_service_channels,
                web_chat: !@chat_bridge.nil?
              })
+      end
+
+      def load_discord_gateway_config(path)
+        return {} unless File.file?(path)
+
+        Atlas::Gateway::ConfigLoader.new(config_root: @config_root).load.then do |cfg|
+          {
+            token_env: cfg.token_env,
+            allowed_users: cfg.allowed_users,
+            pairing_enabled: cfg.pairing_enabled,
+            pairing_code: cfg.pairing_code,
+            worker_script: cfg.worker_script
+          }
+        end
+      rescue Atlas::Gateway::Error, StandardError
+        raw = YAML.safe_load_file(path) || {}
+        raw.dig("gateway", "discord") || raw["discord"] || raw
+      end
+
+      def discord_agent_bindings
+        agent_registry.list.flat_map do |agent|
+          agent.bindings.select { |b| b.surface.to_s == "discord" }.map do |binding|
+            {
+              agent_id: agent.id,
+              agent_name: agent.name,
+              role: agent.role,
+              team: agent.team,
+              enabled: agent.enabled,
+              channel_id: binding.channel_id
+            }
+          end
+        end
+      rescue StandardError
+        []
+      end
+
+      def discord_service_channels
+        services = if @boot&.org_registry
+                     @boot.org_registry.list.map do |svc|
+                       {
+                         id: svc.id,
+                         team: svc.team,
+                         orchestrator_role: svc.orchestrator_role,
+                         discord_channels: Array(svc.discord_channels)
+                       }
+                     end
+                   else
+                     path = File.join(@config_root, "config/org.yml")
+                     data = File.file?(path) ? (YAML.safe_load_file(path) || {}) : {}
+                     Array(data.dig("org", "services") || data["services"]).map do |row|
+                       {
+                         id: row["id"] || row[:id],
+                         team: row["team"] || row[:team],
+                         orchestrator_role: row["orchestrator_role"] || row[:orchestrator_role],
+                         discord_channels: Array(row["discord_channels"] || row[:discord_channels])
+                       }
+                     end
+                   end
+
+        services.flat_map do |svc|
+          Array(svc[:discord_channels] || svc["discord_channels"]).map do |channel_id|
+            {
+              service_id: svc[:id] || svc["id"],
+              team: svc[:team] || svc["team"],
+              orchestrator_role: svc[:orchestrator_role] || svc["orchestrator_role"],
+              channel_id: channel_id.to_s
+            }
+          end
+        end
+      rescue StandardError
+        []
       end
 
       # --- Config ---
@@ -1429,6 +1766,29 @@ module Atlas
         end
         hits = store.recall(query: query, scope: request.params["scope"] || "project:default", limit: 20)
         json(200, { hits: hits })
+      rescue StandardError => e
+        json(500, { error: e.message })
+      end
+
+      def memory_wiki(request)
+        require "atlas/memory"
+        scope = (request.params["scope"] || "project").to_s
+        scope_id = (request.params["scope_id"] || request.params["project_id"] || "default").to_s
+        store = begin
+          Atlas::Memory::SequelMemoryStore.new(@db)
+        rescue StandardError
+          Atlas::Memory::InMemoryStore.new
+        end
+        wiki = Atlas::Memory::ProjectMemoryWiki.new(store: store)
+        write = request.params["write"].to_s != "0"
+        result = if write
+                   wiki.call(scope: scope, scope_id: scope_id)
+                 else
+                   wiki.read(scope: scope, scope_id: scope_id)
+                 end
+        return json(400, { error: result.failure.message }) if result.failure?
+
+        json(200, result.value!)
       rescue StandardError => e
         json(500, { error: e.message })
       end

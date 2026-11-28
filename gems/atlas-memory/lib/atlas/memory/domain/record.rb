@@ -6,6 +6,7 @@ module Atlas
       SCOPES = %i[global agent project conversation].freeze
       COGNITIVE_TYPES = %i[semantic episodic procedural].freeze
       KINDS = %i[fact preference artifact episode procedure failure].freeze
+      STATUSES = %i[active archived forgotten].freeze
 
       DEFAULT_KIND_BY_TYPE = {
         semantic: :fact,
@@ -14,9 +15,16 @@ module Atlas
       }.freeze
 
       attr_reader :id, :scope, :scope_id, :cognitive_type, :kind, :content, :provenance,
+                  :status, :access_count, :last_accessed_at, :expires_at, :importance_score,
                   :created_at, :updated_at
 
-      def self.build(scope:, scope_id:, cognitive_type:, content:, kind: nil, provenance: {}, id: nil)
+      def self.build(scope:, scope_id:, cognitive_type:, content:, kind: nil, provenance: {}, id: nil,
+                     status: :active, access_count: 0, last_accessed_at: nil, expires_at: nil,
+                     importance_score: nil)
+        provenance = provenance || {}
+        importance = importance_score
+        importance = RetentionPolicy.new.initial_importance(provenance) if importance.nil?
+
         record = new(
           id: id || SecureRandom.uuid,
           scope: scope,
@@ -24,7 +32,12 @@ module Atlas
           cognitive_type: cognitive_type,
           kind: kind || DEFAULT_KIND_BY_TYPE.fetch(cognitive_type.to_sym),
           content: content.to_s,
-          provenance: provenance || {},
+          provenance: provenance,
+          status: status,
+          access_count: access_count,
+          last_accessed_at: last_accessed_at,
+          expires_at: expires_at,
+          importance_score: importance,
           created_at: Time.now.utc,
           updated_at: Time.now.utc
         )
@@ -32,7 +45,9 @@ module Atlas
         record
       end
 
-      def initialize(id:, scope:, scope_id:, cognitive_type:, kind:, content:, provenance:, created_at:, updated_at:)
+      def initialize(id:, scope:, scope_id:, cognitive_type:, kind:, content:, provenance:,
+                     created_at:, updated_at:, status: :active, access_count: 0,
+                     last_accessed_at: nil, expires_at: nil, importance_score: 0.5)
         @id = id
         @scope = scope.to_sym
         @scope_id = scope_id.to_s
@@ -40,6 +55,11 @@ module Atlas
         @kind = kind.to_sym
         @content = content.to_s
         @provenance = provenance || {}
+        @status = (status || :active).to_sym
+        @access_count = access_count.to_i
+        @last_accessed_at = last_accessed_at
+        @expires_at = expires_at
+        @importance_score = importance_score.to_f
         @created_at = created_at
         @updated_at = updated_at
       end
@@ -50,6 +70,7 @@ module Atlas
           raise Atlas::Types::ValidationError, "invalid cognitive_type: #{@cognitive_type}"
         end
         raise Atlas::Types::ValidationError, "invalid kind: #{@kind}" unless KINDS.include?(@kind)
+        raise Atlas::Types::ValidationError, "invalid status: #{@status}" unless STATUSES.include?(@status)
         raise Atlas::Types::ValidationError, "content required" if @content.strip.empty?
 
         true
@@ -64,6 +85,11 @@ module Atlas
           kind: kind,
           content: content,
           provenance: provenance,
+          status: status,
+          access_count: access_count,
+          last_accessed_at: last_accessed_at,
+          expires_at: expires_at,
+          importance_score: importance_score,
           created_at: created_at,
           updated_at: updated_at
         }

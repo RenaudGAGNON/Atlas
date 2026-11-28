@@ -90,6 +90,12 @@ module Atlas
             end
             write_json(res, 200, { "result" => { "status" => "ok" }, "status" => "ok" })
           when "POST"
+            if req.path.end_with?("/points/delete") || req.path.include?("/points/delete")
+              payload = JSON.parse(req.body.to_s)
+              Array(payload["points"]).each { |id| collection["points"].delete(id.to_s) }
+              return write_json(res, 200, { "result" => { "status" => "ok" }, "status" => "ok" })
+            end
+
             return write_json(res, 500, { "status" => { "error" => "search failed" } }) if @fail_search
 
             payload = JSON.parse(req.body.to_s)

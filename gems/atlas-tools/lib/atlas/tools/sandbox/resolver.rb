@@ -3,17 +3,21 @@
 module Atlas
   module Tools
     module Sandbox
-      # Picks sandbox backend from isolation level (EPIC-51 / EPIC-54).
+      # Picks sandbox backend from isolation level (EPIC-51 / EPIC-54 / EPIC-65).
+      # Firecracker (microvm) is the strong boundary for untrusted workloads.
+      # kern is only an optional accelerator for the container rung — not a microvm substitute.
       class Resolver
         def initialize(
           host: HostRunner.new,
           process: nil,
-          container: ContainerSandbox.new,
+          container: nil,
+          kern: nil,
           microvm: MicrovmSandbox.new
         )
           @host = host
           @process = process
-          @container = container
+          @kern = kern || KernSandbox.new
+          @container = container || ContainerSandbox.new
           @microvm = microvm
         end
 
@@ -23,10 +27,9 @@ module Atlas
           when "microvm"
             pick(@microvm, fallback_message: "microvm unavailable")
           when "container"
-            pick(@container, fallback_message: "container unavailable")
+            container_runner
           else
             runner = @process || ProcessSandbox.new(fallback: @host, profile: profile)
-            # Ensure profile is attached for host-fallback policy when using shared process instance
             if runner.is_a?(ProcessSandbox) && @process.nil?
               runner = ProcessSandbox.new(fallback: @host, profile: profile)
             end
@@ -39,6 +42,14 @@ module Atlas
         end
 
         private
+
+        def container_runner
+          # Prefer kern (fast rootless OCI) then podman/docker.
+          return @kern if @kern.available?
+          return @container if @container.available?
+
+          UnavailableRunner.new(reason: "container unavailable (kern/podman/docker missing)", kind: "container")
+        end
 
         def pick(runner, fallback_message:)
           return runner if runner.available?

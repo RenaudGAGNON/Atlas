@@ -4,6 +4,8 @@ require "json"
 require "fileutils"
 require "securerandom"
 require "time"
+require "yaml"
+require "pathname"
 
 module Atlas
   module Supervisor
@@ -68,6 +70,42 @@ module Atlas
         )
       end
 
+      def stage_skill!(source_dir:, name: nil)
+        src = expand(source_dir)
+        skill_name = name || File.basename(src)
+        dest = File.join(@staging_root, "skills", skill_name)
+        FileUtils.mkdir_p(File.dirname(dest))
+        FileUtils.rm_rf(dest) if File.directory?(dest)
+        FileUtils.cp_r(src, dest) if File.directory?(src)
+        skill_md = File.join(src, "SKILL.md")
+        if File.file?(src)
+          FileUtils.mkdir_p(dest)
+          FileUtils.cp(src, File.join(dest, "SKILL.md"))
+        elsif File.file?(skill_md)
+          FileUtils.mkdir_p(dest) unless File.directory?(dest)
+        end
+
+        card_src = File.join(dest, "skill.card.yml")
+        unless File.file?(card_src)
+          File.write(card_src, YAML.dump({
+                                           "name" => skill_name,
+                                           "summary" => skill_name,
+                                           "source" => "local",
+                                           "version" => "0.1.0",
+                                           "trust" => "community",
+                                           "capabilities" => ["memory:read"]
+                                         }))
+        end
+
+        upsert_item(
+          kind: "skill",
+          name: skill_name,
+          source_path: relative(src),
+          staging_path: relative(dest),
+          status: "pending"
+        )
+      end
+
       def list(status: nil)
         registry[:items].filter_map do |row|
           next if status && row[:status].to_s != status.to_s
@@ -102,6 +140,7 @@ module Atlas
         case item.kind
         when "tool" then promote_tool!(item)
         when "plugin" then promote_plugin!(item)
+        when "skill" then promote_skill!(item)
         else
           raise Atlas::Types::ValidationError, "unknown staging kind #{item.kind}"
         end
@@ -109,10 +148,14 @@ module Atlas
 
       def promoted_registry
         path = @promoted_path
-        return { "tools" => [], "plugins" => [] } unless File.file?(path)
+        return { "tools" => [], "plugins" => [], "skills" => [] } unless File.file?(path)
 
         require "yaml"
-        YAML.safe_load_file(path) || { "tools" => [], "plugins" => [] }
+        data = YAML.safe_load_file(path) || {}
+        data["tools"] ||= []
+        data["plugins"] ||= []
+        data["skills"] ||= []
+        data
       end
 
       private
@@ -120,6 +163,7 @@ module Atlas
       def ensure_layout!
         FileUtils.mkdir_p(File.join(@staging_root, "tools"))
         FileUtils.mkdir_p(File.join(@staging_root, "plugins"))
+        FileUtils.mkdir_p(File.join(@staging_root, "skills"))
         FileUtils.mkdir_p(File.dirname(@promoted_path))
         save_registry! unless File.file?(@registry_path)
       end
@@ -206,6 +250,35 @@ module Atlas
         reg["plugins"] << {
           "name" => item.name,
           "path" => relative(target),
+          "promoted_at" => Time.now.utc.iso8601
+        }
+        write_promoted!(reg)
+        update!(item.id, status: "promoted")
+        { target: target, registry: reg }
+      end
+
+      def promote_skill!(item)
+        src = expand(item.staging_path)
+        target = File.join(@config_root, ".atlas/skills", item.name)
+        FileUtils.mkdir_p(File.dirname(target))
+        FileUtils.rm_rf(target) if File.directory?(target)
+        FileUtils.cp_r(src, target)
+
+        history = File.join(@config_root, ".atlas/skills/applied_history.jsonl")
+        FileUtils.mkdir_p(File.dirname(history))
+        File.open(history, "a") do |f|
+          f.puts(JSON.generate(name: item.name, promoted_at: Time.now.utc.iso8601, path: relative(target)))
+        end
+
+        reg = promoted_registry
+        reg["skills"] = Array(reg["skills"]).reject { |s| s["name"] == item.name }
+        card_path = File.join(target, "skill.card.yml")
+        card = File.file?(card_path) ? (YAML.safe_load_file(card_path) || {}) : {}
+        reg["skills"] << {
+          "name" => item.name,
+          "path" => relative(target),
+          "version" => card["version"] || "0.1.0",
+          "trust" => card["trust"] || "community",
           "promoted_at" => Time.now.utc.iso8601
         }
         write_promoted!(reg)

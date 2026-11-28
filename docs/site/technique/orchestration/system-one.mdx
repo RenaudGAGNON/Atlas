@@ -1,0 +1,120 @@
+---
+title: System One — plan réactif Atlas
+description: Dualité System One / System Two — gateway, chat, cron vs workflows et missions
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
+
+> System One = boucle rapide et toujours-on ; System Two = délibération structurée. Atlas sépare les deux pour ne pas saturer le reactor ni confondre chat et mission.
+
+**Generated:** 2026-10-13 02:54:35 +0200
+
+## Rôle
+
+System One est le **contrat d’exécution réactif** d’Atlas — pas une gem isolée. Il couvre tout ce qui doit rester *toujours-on* et *basse latence* : gateway Discord/web, chat CLI, tick cron, slash commands, streaming. Le code vit dans `atlas-gateway`, `atlas-runtime` (`RunTurn`), et le `CronScheduler` du supervisor.
+
+Il partage avec System Two le même `Boot`, le même tools pipeline et le même `SecurityProfile` — seule change la **forme** de l’orchestration (boucle session vs DAG durable).
+
+## Fonctionnement
+
+| Chemin | Déroulement |
+|--------|-------------|
+| Chat / gateway | Message → pairing → session/thread → recall léger → `RunTurn` → stream reply |
+| CLI REPL | Même boucle sans Discord ; surface `:cli` (presets trusted possibles) |
+| Cron tick | Boucle Async : détecte jobs / workflows due → handoff `RunWorkflow` (System Two) sans bloquer le gateway |
+| Slash | `/new` `/stop` `/model` `/team` — contrôle session, pas d’exec tools directs |
+
+Hot path : reactor Async, multi-tool rounds bornés, hooks privacy, interrupt. Le tick cron **n’est pas** la mission : il *déclenche* ; System Two *exécute* le DAG.
+
+## Apport au système
+
+- **Latence humaine** : Discord / chat restent fluides même si une mission REX tourne en parallèle
+- **Clarté ops** : on ne debug pas un checkpoint human dans le même fil qu’un « quelle heure est-il ? »
+- **Handoff propre** : automations (EPIC-31/60) restent System One pour le scheduling, System Two pour la durabilité
+- **Un control plane** : fail-closed identique que l’entrée soit un DM ou un tick
+
+## Pourquoi ce découpage
+
+Les Agent OS modernes (OpenClaw automations, DeepSeek Harness, Atlas epics) convergent vers une dualité proche de System 1 / System 2 en cognition :
+
+| Plan | Nature | Exemples Atlas |
+|------|--------|----------------|
+| **System One** | Réactif, faible latence, contexte session | Gateway Discord/web, `RunTurn`, slash, progress stream, swarm heartbeat |
+| **System Two** | Délibératif, DAG, durable | Workflows YAML, missions, checkpoints human, REX weekly, improvement loop |
+
+**Problème sans cette dualité** : on encode une mission de 20 steps dans un fil de chat (fragile), ou on force un workflow YAML pour « quelle heure est-il ? » (lourd). Atlas dit : *chat = System One* ; *topologie connue = System Two*.
+
+<Callout type="info">
+  « System One » n’est pas une gem séparée : c’est le **contrat d’exécution** des surfaces chat/gateway/cron tick. Le code vit dans `atlas-gateway`, `atlas-runtime`, `atlas-supervisor` CronScheduler. Les deux plans partagent Boot, tools pipeline et SecurityProfile.
+</Callout>
+
+## Architecture System One
+
+<ArchifyEmbed
+  src="/archify/atlas-system-one.html"
+  title="Atlas System One vs System Two"
+  caption="Plan réactif (gateway / RunTurn / cron) vs plan délibératif (RunWorkflow / human steps)"
+  height={680}
+/>
+
+### Gateway & chat
+
+Surface humaine principale. Pairing allowlist (auth *canal*), slash `/new` `/stop` `/model` `/team`, threads Discord pour isoler une conversation, store + compress idle, streaming des deltas.
+
+Le gateway **ne décide pas** des droits shell : il appelle `RunTurn`, qui appelle `DispatchPipeline`.
+
+### Automations (tick)
+
+Le cron est encore System One : une boucle légère qui détecte le « due ». Dès qu’un workflow YAML ou un job planifié doit tourner, handoff vers `RunWorkflow` (System Two) — sans bloquer le gateway.
+
+- Workflows `trigger: cron "…"` scannés
+- Jobs persistés `cron` / `at` / `every` (`atlas cron add`)
+- Missed recovery, auto-disable @10 failures
+
+### Runtime hot path
+
+`RunTurn` : multi-tool round, budget, interrupt, session log. Hooks `pre_llm_call` / privacy. Reactor Async — pas de `Thread.new` sur le hot path.
+
+## System Two (contrepoint)
+
+<ArchifyEmbed
+  src="/archify/atlas-system-two.html"
+  title="System Two counterpoint"
+  caption="DAG · mission/blackboard · checkpoints · human · REX / improvement"
+  height={560}
+/>
+
+System Two **emprunte** System One pour les steps `agent` (RunTurn) et `tool` (handlers / packs), mais la **topologie** et la **durabilité** restent dans mission/workflow. Détail : [Workflows & missions](/docs/technique/orchestration/workflows).
+
+Les human steps, REX weekly et improvement loop sont des citoyens System Two : état durable, reprise, pas de « continue dans le même message Discord ».
+
+## Règles de design
+
+1. **Ne pas monter un workflow pour un tour de chat** — System One suffit.
+2. **Ne pas enchaîner 12 tools ad hoc dans le chat** quand la topologie est connue — System Two (DAG).
+3. Cron System One peut **handoff** vers System Two (`RunWorkflow`) sans bloquer le gateway.
+4. Isolation / trust de l’agent s’appliquent aux **deux** plans (même `SecurityProfile`).
+
+## Mapping surfaces → plan
+
+| Surface Boot | Plan dominant | Commentaire |
+|--------------|---------------|-------------|
+| `:gateway` / `:admin` chat | System One | Latence + threads |
+| `:cli` chat REPL | System One | Debug / ops |
+| `:cron` | System One tick → souvent System Two | Scheduling ≠ mission |
+| `:workflow` | System Two | Entrée directe DAG |
+| `:mcp` | System One | Tools externes, même pipeline |
+
+## Cible
+
+- Heartbeat checklist type OpenClaw sans polluer le session log mission
+- Goals / Plans first-class dérivés du session log (parity DeepSeek)
+- Event-stream / webhook triggers (hors scope EPIC-60 actuel)
+
+## Sources
+
+- `docs/automations.md` · EPIC-31 / EPIC-60
+- `docs/articles/prompt_chaining.md`
+- `docs/deepseek-harness-parity.md`
+- `gems/atlas-gateway` · `gems/atlas-runtime` · `CronScheduler`

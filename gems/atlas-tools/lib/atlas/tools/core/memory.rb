@@ -28,8 +28,8 @@ module Atlas
               result = ctx.memory_store.retain(
                 content: content.to_s,
                 scope: scope,
-                cognitive_type: :fact,
-                metadata: { trust: trust }
+                cognitive_type: :semantic,
+                metadata: { trust: trust, source: "tool", kind: :fact }
               )
               Atlas::Response.text("Memory retained", details: result)
             when "recall", "read"
